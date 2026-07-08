@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ibis · Control de Facturas (demo)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --red:#E2001A; --red-d:#B40016; --red-soft:#FCE7EA;
+    --bg:#F3F4F7; --card:#FFFFFF; --line:#E7E8EE;
+    --ink:#1B1C2A; --muted:#6B6E80; --faint:#9A9DAE;
+    --amber:#B86E00; --amber-soft:#FDF1DD;
+    --blue:#1F5FB0; --blue-soft:#E5EEFB;
+    --green:#15803D; --green-soft:#E3F3E8;
+    --violet:#5B3FA6; --violet-soft:#EDE8FB;
+    --grayp:#5F6170; --gray-soft:#EDEEF2;
+    --radius:14px;
+    font-family:'Manrope',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);font-size:14px;-webkit-font-smoothing:antialiased;}
+  button{font-family:inherit;cursor:pointer;}
+  input,select,textarea{font-family:inherit;font-size:14px;}
+
+  .topbar{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:50;}
+  .topbar-inner{max-width:1220px;margin:0 auto;display:flex;align-items:center;gap:28px;padding:14px 24px;}
+  .logo{display:flex;flex-direction:column;line-height:1;}
+  .logo b{color:var(--red);font-size:24px;font-weight:800;letter-spacing:-1px;}
+  .logo span{font-size:10px;color:var(--muted);font-weight:600;letter-spacing:.3px;margin-top:3px;}
+  nav.main{display:flex;gap:4px;flex:1;}
+  nav.main a{padding:8px 14px;border-radius:10px;color:var(--muted);font-weight:600;font-size:14px;text-decoration:none;display:flex;align-items:center;gap:7px;}
+  nav.main a:hover{background:var(--bg);color:var(--ink);}
+  nav.main a.active{background:var(--red-soft);color:var(--red-d);}
+  .team{display:flex;align-items:center;}
+  .team-lbl{font-size:10px;color:var(--faint);font-weight:800;text-transform:uppercase;letter-spacing:.4px;margin-right:10px;}
+  .team-av{width:30px;height:30px;font-size:11px;border:2px solid #fff;cursor:default;}
+  @media(max-width:1180px){.team{display:none;}}
+  .user-area{display:flex;align-items:center;gap:12px;}
+  .user-pick{display:flex;align-items:center;gap:8px;background:var(--bg);padding:6px 8px 6px 12px;border-radius:30px;}
+  .user-pick select{border:none;background:transparent;font-weight:700;color:var(--ink);outline:none;cursor:pointer;}
+  .avatar{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px;}
+  .btn-exit{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 12px;color:var(--muted);font-weight:600;}
+
+  .wrap{max-width:1220px;margin:0 auto;padding:26px 24px 80px;}
+  .page-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;gap:16px;flex-wrap:wrap;}
+  h1{font-size:26px;font-weight:800;margin:0;letter-spacing:-.5px;}
+  .sub{color:var(--muted);font-size:13px;margin-top:3px;}
+
+  .btn{border:none;border-radius:11px;padding:10px 16px;font-weight:700;font-size:13.5px;display:inline-flex;align-items:center;gap:8px;}
+  .btn-red{background:var(--red);color:#fff;}
+  .btn-red:hover{background:var(--red-d);}
+  .btn-ghost{background:#fff;border:1px solid var(--line);color:var(--ink);}
+  .btn-ghost:hover{border-color:#cfd1da;}
+  .btn-sm{padding:6px 11px;font-size:12.5px;border-radius:9px;}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px;}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;}
+  .kpi .n{font-size:30px;font-weight:800;letter-spacing:-1px;line-height:1;}
+  .kpi .l{font-size:12.5px;color:var(--muted);font-weight:600;margin-top:9px;display:flex;align-items:center;gap:7px;}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);}
+  .card-h{padding:15px 20px;border-bottom:1px solid var(--line);font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px;justify-content:space-between;}
+  .card-h .t{display:flex;align-items:center;gap:8px;}
+  .card-b{padding:6px 6px;}
+  .empty{padding:42px 20px;text-align:center;color:var(--faint);font-size:13.5px;}
+  .grid-2c{display:grid;grid-template-columns:1.6fr 1fr;gap:20px;align-items:start;}
+  @media(max-width:900px){.grid-2c{grid-template-columns:1fr;}}
+
+  table.t{width:100%;border-collapse:collapse;font-size:13px;}
+  table.t th{text-align:left;color:var(--muted);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.4px;padding:11px 12px;border-bottom:1px solid var(--line);}
+  table.t td{padding:12px 12px;border-bottom:1px solid var(--line);vertical-align:middle;}
+  table.t tr:last-child td{border-bottom:none;}
+  table.t tr:hover td{background:#FAFAFC;}
+  .emp{font-weight:800;}
+  .muted{color:var(--muted);}
+  .mini{font-size:11.5px;color:var(--faint);}
+  .price{font-weight:800;font-variant-numeric:tabular-nums;}
+
+  .badge{font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:20px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
+  .b-amber{background:var(--amber-soft);color:var(--amber);}
+  .b-blue{background:var(--blue-soft);color:var(--blue);}
+  .b-green{background:var(--green-soft);color:var(--green);}
+  .b-violet{background:var(--violet-soft);color:var(--violet);}
+  .b-gray{background:var(--gray-soft);color:var(--grayp);}
+  .b-red{background:var(--red-soft);color:var(--red-d);}
+
+  .rule-chip{font-size:11px;font-weight:700;padding:3px 9px;border-radius:7px;background:var(--gray-soft);color:var(--grayp);}
+  .rule-chip.pc{background:var(--violet-soft);color:var(--violet);}
+
+  .file-link{color:var(--blue);font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;}
+  .file-link:hover{text-decoration:underline;}
+  .upload-lbl{cursor:pointer;color:var(--muted);font-weight:700;font-size:12px;display:inline-flex;align-items:center;gap:5px;border:1px dashed #c7c9d4;padding:5px 9px;border-radius:8px;}
+  .upload-lbl:hover{border-color:var(--red);color:var(--red-d);}
+
+  .who{display:flex;align-items:center;gap:8px;}
+  .who .avatar{width:26px;height:26px;font-size:11px;}
+
+  .row-actions{display:flex;gap:6px;flex-wrap:wrap;}
+  .checklist{display:flex;flex-direction:column;gap:6px;align-items:flex-start;}
+  .chkbtn{display:flex;align-items:center;gap:7px;border:none;background:none;font-weight:700;font-size:12.5px;color:var(--muted);padding:1px 0;cursor:pointer;white-space:nowrap;}
+  .chkbtn .cbox{width:20px;height:20px;border-radius:6px;border:1.5px solid #cfd1da;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:900;flex-shrink:0;}
+  .chkbtn:hover .cbox{border-color:var(--green);}
+  .chkbtn.on{color:var(--green);}
+  .chkbtn.on .cbox{background:var(--green);border-color:var(--green);}
+  .chkbtn.pc.on{color:var(--violet);}
+  .chkbtn.pc.on .cbox{background:var(--violet);border-color:var(--violet);}
+  .ico-btn{border:1px solid var(--line);background:#fff;border-radius:8px;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);font-size:15px;}
+  .ico-btn:hover{border-color:#cfd1da;color:var(--ink);}
+
+  .filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px;}
+  .chip-f{border:1px solid var(--line);background:#fff;border-radius:20px;padding:7px 14px;font-weight:700;font-size:12.5px;color:var(--muted);}
+  .chip-f.on{background:var(--ink);color:#fff;border-color:var(--ink);}
+  .search{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;min-width:200px;flex:1;outline:none;}
+  .search:focus{border-color:var(--red);}
+
+  .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+  .cal-nav{display:flex;align-items:center;gap:10px;}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;}
+  .cal-dow{font-size:11px;font-weight:800;color:var(--faint);text-transform:uppercase;text-align:center;padding-bottom:4px;letter-spacing:.5px;}
+  .cal-cell{background:var(--card);border:1px solid var(--line);border-radius:11px;min-height:96px;padding:8px;display:flex;flex-direction:column;gap:4px;}
+  .cal-cell.out{background:#FAFAFB;opacity:.5;}
+  .cal-cell.today{border-color:var(--red);box-shadow:0 0 0 1px var(--red);}
+  .cal-day{font-size:12px;font-weight:800;color:var(--muted);}
+  .cal-ev{font-size:10.5px;font-weight:700;padding:3px 6px;border-radius:6px;line-height:1.25;}
+  .ev-fact{background:var(--amber-soft);color:var(--amber);}
+  .ev-cobro{background:var(--blue-soft);color:var(--blue);}
+  .ev-pc{background:var(--violet-soft);color:var(--violet);}
+  .ev-done{background:var(--green-soft);color:var(--green);text-decoration:line-through;opacity:.75;}
+  .ev-late{background:var(--red-soft);color:var(--red-d);}
+
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:16px;font-size:12px;color:var(--muted);font-weight:600;}
+  .legend span{display:flex;align-items:center;gap:6px;}
+
+  .overlay{position:fixed;inset:0;background:rgba(20,21,33,.45);display:none;align-items:flex-start;justify-content:center;z-index:100;padding:40px 16px;overflow:auto;}
+  .overlay.on{display:flex;}
+  .modal{background:#fff;border-radius:18px;width:100%;max-width:560px;overflow:hidden;}
+  .modal-h{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;}
+  .modal-h h3{margin:0;font-size:17px;font-weight:800;}
+  .modal-b{padding:20px 22px;}
+  .modal-f{padding:16px 22px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:10px;}
+  .fld{margin-bottom:14px;}
+  .fld label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px;}
+  .fld input,.fld select,.fld textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none;background:#fff;}
+  .fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--red);}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .hintbox{margin-top:8px;font-size:12px;background:var(--gray-soft);border-radius:9px;padding:9px 11px;color:var(--grayp);font-weight:600;}
+  .hintbox.pc{background:var(--violet-soft);color:var(--violet);}
+  .x{background:none;border:none;font-size:22px;color:var(--faint);line-height:1;}
+
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:12px;font-weight:700;font-size:13.5px;opacity:0;transition:.25s;z-index:200;pointer-events:none;}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  .reminder{display:flex;align-items:center;gap:12px;padding:13px 14px;border-bottom:1px solid var(--line);}
+  .reminder:last-child{border-bottom:none;}
+  .rem-when{font-weight:800;font-size:12px;min-width:64px;text-align:center;border-radius:9px;padding:6px 4px;}
+
+  .nbar{height:8px;background:var(--gray-soft);border-radius:6px;overflow:hidden;margin-top:7px;}
+  .nbar > i{display:block;height:100%;background:var(--violet);}
+  .pc-row{padding:13px 16px;border-bottom:1px solid var(--line);}
+  .pc-row:last-child{border-bottom:none;}
+  .pc-top{display:flex;justify-content:space-between;align-items:baseline;}
+  .pc-left{font-size:11px;font-weight:700;border:1px solid var(--line);border-radius:8px;padding:4px 8px;color:var(--muted);}
+  @media(max-width:860px){.kpis{grid-template-columns:repeat(2,1fr);}nav.main{display:none;}}
+  .login{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:500;padding:20px;}
+  .login-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:34px 32px;width:100%;max-width:380px;box-shadow:0 12px 44px rgba(0,0,0,.10);}
+  .login-card .logo{align-items:center;margin-bottom:18px;}
+  .login-card .logo b{font-size:30px;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="logo"><b>ibis</b><span>CONTROL DE FACTURAS</span></div>
+    <nav class="main" id="nav">
+      <a data-v="tablero" class="active">📊 Tablero</a>
+      <a data-v="confirmaciones">🧾 Confirmaciones</a>
+      <a data-v="calendario">📅 Calendario</a>
+      <a data-v="alertas">🚨 Alertas</a>
+      <a data-v="empresas">🏢 Empresas</a>
+      <a data-v="usuarios">👥 Usuarios</a>
+    </nav>
+    <div class="team" id="teamStack"></div>
+    <div class="user-area">
+      <div class="user-pick" style="cursor:default">
+        <div style="display:flex;flex-direction:column;line-height:1.2;text-align:right"><span id="userName" style="font-weight:800;font-size:13px"></span><span id="userRole" class="mini"></span></div>
+        <span class="avatar" id="userAv"></span>
+      </div>
+      <button class="btn-exit" id="resetBtn" onclick="resetDemo()" title="Reiniciar datos del demo" style="display:none">↺ Reiniciar</button>
+      <button class="btn-exit" onclick="logout()" title="Cerrar sesión">Salir</button>
+    </div>
+  </div>
+</div>
+
+<div class="login" id="loginScreen">
+  <div class="login-card">
+    <div class="logo"><b>ibis</b><span>CONTROL DE FACTURAS</span></div>
+    <h3 style="margin:0 0 16px;font-size:18px;font-weight:800;text-align:center">Iniciar sesión</h3>
+    <div class="fld"><label>Usuario</label><input id="li_user" placeholder="tu usuario" autocomplete="off" onkeydown="if(event.key==='Enter')doLogin()"></div>
+    <div class="fld"><label>Contraseña</label><input id="li_pass" type="password" placeholder="tu contraseña" onkeydown="if(event.key==='Enter')doLogin()"></div>
+    <div id="li_err" style="color:var(--red-d);font-weight:700;font-size:13px;min-height:18px;margin-bottom:4px"></div>
+    <button class="btn btn-red" style="width:100%;justify-content:center" onclick="doLogin()">Entrar</button>
+    <div class="mini" style="margin-top:16px;text-align:center">Pedile tu usuario y contraseña al administrador.</div>
+  </div>
+</div>
+
+<div class="wrap" id="app"></div>
+
+<!-- MODAL CONFIRMACION -->
+<div class="overlay" id="ovConf">
+  <div class="modal">
+    <div class="modal-h"><h3 id="confTitle">Nueva confirmación</h3><button class="x" onclick="closeModal('ovConf')">×</button></div>
+    <div class="modal-b">
+      <div style="background:var(--violet-soft);border-radius:11px;padding:13px 14px;margin-bottom:16px;border:1px dashed var(--violet)">
+        <div style="font-weight:800;color:var(--violet);font-size:13px;margin-bottom:8px">📄 Leer PDF de confirmación <span style="font-weight:600;color:var(--faint)">— autocompleta los datos</span></div>
+        <label class="upload-lbl" style="border-color:var(--violet);color:var(--violet)">⬆ Elegir PDF<input type="file" accept="application/pdf" style="display:none" onchange="readPdf(this)"></label>
+        <span id="pdfStatus" class="mini" style="margin-left:10px"></span>
+      </div>
+      <div class="fld"><label>Empresa</label>
+        <select id="f_emp" onchange="confRuleUI()"></select>
+        <div class="hintbox" id="confHint"></div>
+      </div>
+      <div class="grid2">
+        <div class="fld"><label>Huésped (quien se hospeda)</label><input id="f_hue" placeholder="Nombre y apellido"></div>
+        <div class="fld"><label>Precio total (USD)</label><input id="f_pre" type="number" placeholder="0"></div>
+      </div>
+      <div class="grid2">
+        <div class="fld"><label>Check-in</label><input id="f_in" type="date" onchange="confRuleUI()"></div>
+        <div class="fld"><label>Check-out</label><input id="f_out" type="date" onchange="confRuleUI()"></div>
+      </div>
+      <div class="fld" id="envioFld"><label>¿Cuándo se envía la factura?</label>
+        <select id="f_envio">
+          <option value="checkout">Al finalizar la estadía (check-out)</option>
+          <option value="inmediata">Enviar ya — para apurar el pago</option>
+        </select>
+      </div>
+      <div style="margin:8px 0 10px;font-size:12px;font-weight:800;color:var(--muted);border-top:1px solid var(--line);padding-top:12px">Quién la solicitó / origen del chat <span style="font-weight:600;color:var(--faint)">— para revisar la conversación rápido</span></div>
+      <div class="grid2">
+        <div class="fld"><label>Persona que solicitó (de parte de la empresa)</label><input id="f_con" placeholder="Nombre del contacto"></div>
+        <div class="fld"><label>Número / correo de esa persona</label><input id="f_contel" placeholder="WhatsApp o email"></div>
+      </div>
+      <div class="grid2">
+        <div class="fld"><label>Canal por el que escribió</label>
+          <select id="f_canal"><option>WhatsApp</option><option>Email</option><option>Teléfono</option><option>Presencial</option><option>Otro</option></select>
+        </div>
+        <div class="fld"><label>Fecha en que escribió / solicitó</label><input id="f_fcont" type="date"></div>
+      </div>
+      <div class="fld"><label>Notas</label><textarea id="f_not" rows="2" placeholder="Observaciones (opcional)"></textarea></div>
+    </div>
+    <div class="modal-f">
+      <button class="btn btn-ghost" onclick="closeModal('ovConf')">Cancelar</button>
+      <button class="btn btn-red" onclick="saveConf()">Guardar confirmación</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EMPRESA -->
+<div class="overlay" id="ovEmp">
+  <div class="modal">
+    <div class="modal-h"><h3 id="empTitle">Nueva empresa</h3><button class="x" onclick="closeModal('ovEmp')">×</button></div>
+    <div class="modal-b">
+      <div class="grid2">
+        <div class="fld"><label>Nombre de la empresa</label><input id="e_nom" placeholder="Razón social"></div>
+        <div class="fld"><label>NIT (opcional)</label><input id="e_nit" placeholder="—"></div>
+      </div>
+      <div class="fld"><label>Forma de cobro</label>
+        <select id="e_forma" onchange="empFormaUI()">
+          <option value="credito">Cuentas por cobrar (crédito)</option>
+          <option value="precompra">Pre-compra (bolsa de noches pagada por adelantado)</option>
+        </select>
+      </div>
+      <div class="fld" id="plazoFld"><label>Plazo de pago (días desde que se envía la factura)</label>
+        <input id="e_plazo" type="number" value="30" placeholder="30 · poné 0 si paga al contado">
+      </div>
+      <div class="fld" id="nochesFld" style="display:none"><label>Noches compradas (bolsa de pre-compra)</label>
+        <input id="e_noches" type="number" value="30" placeholder="Cantidad de noches pre-pagadas">
+      </div>
+      <div class="grid2">
+        <div class="fld"><label>Contacto principal</label><input id="e_con" placeholder="Nombre del contacto"></div>
+        <div class="fld"><label>Teléfono / correo</label><input id="e_contel" placeholder="WhatsApp o email"></div>
+      </div>
+      <div style="border-top:1px solid var(--line);padding-top:13px;margin-top:4px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <label style="font-size:12px;font-weight:800;color:var(--muted)">💲 Tarifas negociadas (por tipo de habitación)</label>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="addTarifaRow()">＋ Agregar</button>
+        </div>
+        <div id="e_tarifas"></div>
+      </div>
+      <div class="fld" style="margin-top:12px"><label>Notas de la empresa</label><textarea id="e_notas" rows="2" placeholder="Condiciones, observaciones…"></textarea></div>
+    </div>
+    <div class="modal-f">
+      <button class="btn btn-ghost" onclick="closeModal('ovEmp')">Cancelar</button>
+      <button class="btn btn-red" onclick="saveEmp()">Guardar empresa</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="confPdfPicker" accept="application/pdf" style="display:none" onchange="onPickConfPdf(this)">
+
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}
+firebase.initializeApp({apiKey:"AIzaSyDfTp_qMmq2ima14fSf-sJze5gz4rGdoOA",authDomain:"control-facturas-ibis.firebaseapp.com",projectId:"control-facturas-ibis",storageBucket:"control-facturas-ibis.firebasestorage.app",messagingSenderId:"961596027609",appId:"1:961596027609:web:04c044bbca168ea47684c8"});
+const AUTH=firebase.auth(); const FS=firebase.firestore(); const EMAIL_DOMAIN='@controlfacturas.com';
+const TODAY=(()=>{const d=new Date();d.setHours(12,0,0,0);return d;})();
+const $ = (id)=>document.getElementById(id);
+const AVCOLORS = ['#E2001A','#1F5FB0','#15803D','#5B3FA6','#B86E00'];
+const USUARIOS=[
+  {id:'u1',nombre:'Maria Jose Cesari',rol:'ventas',user:'mcesari'},
+  {id:'u2',nombre:'Yolanda Algarañaz',rol:'reservas',user:'yalgaranaz'},
+  {id:'u3',nombre:'Joselin Cartagena',rol:'contabilidad',user:'jcartagena'},
+  {id:'u4',nombre:'Nicolas Nacif',rol:'admin',user:'nnacif'}
+];
+let CURRENT=null;
+
+function seed(){
+  return {
+    currentUser:'u1',
+    alertasOk:{},
+    usuarios:USUARIOS,
+    empresas:[
+      {id:'c1',nombre:'Essen S.A.',nit:'1023456789',forma:'credito',plazo:30,contacto:'Mariana López',contactoTel:'72100100',notas:'Tarifa corporativa anual.',tarifas:[{tipo:'Single',precio:85},{tipo:'Doble',precio:95}]},
+      {id:'c2',nombre:'Banco Ganadero',nit:'1099887766',forma:'credito',plazo:0,contacto:'Rodrigo Áñez',contactoTel:'rodrigo@bg.com.bo',notas:'',tarifas:[{tipo:'Single',precio:80},{tipo:'Doble',precio:92},{tipo:'Triple',precio:98}]},
+      {id:'c3',nombre:'YPFB',nit:'1234500011',forma:'precompra',noches:30,contacto:'Patricia Vaca',contactoTel:'70055443',notas:'Bolsa anual de noches.',tarifas:[{tipo:'Single',precio:78},{tipo:'Doble',precio:88}]},
+      {id:'c4',nombre:'Tigo Bolivia',nit:'1007654321',forma:'credito',plazo:30,contacto:'Andrés Roca',contactoTel:'73122334',notas:'',tarifas:[{tipo:'Single',precio:82},{tipo:'Doble',precio:94}]},
+      {id:'c5',nombre:'Minera San Cristóbal',nit:'1055667788',forma:'precompra',noches:50,contacto:'Hugo Camacho',contactoTel:'71234567',notas:'',tarifas:[{tipo:'Doble',precio:90},{tipo:'Triple',precio:96}]}
+    ],
+    confs:[
+      {id:'r1',user:'u1',emp:'c1',hue:'Javier Méndez',pre:680,cin:'2026-06-18',cout:'2026-06-22',envio:'checkout',con:'Mariana López',contel:'72100100',notas:'Grupo incentivo Essen',estado:'pend_pagar',factura:{name:'Factura_Essen_0098.pdf',by:'u3'},facturaNum:'4520098',comprobante:null,canal:'Email',fcontacto:'2026-06-09',fcreado:'2026-06-10'},
+      {id:'r2',user:'u2',emp:'c2',hue:'Sofía Camargo',pre:420,cin:'2026-06-26',cout:'2026-06-28',envio:'inmediata',con:'Rodrigo Áñez',contel:'rodrigo@bg.com.bo',notas:'Pidieron factura por adelantado',estado:'pend_facturar',factura:null,canal:'WhatsApp',fcontacto:'2026-06-19',fcreado:'2026-06-20'},
+      {id:'r3',user:'u1',emp:'c3',hue:'Comisión técnica YPFB (3 hab.)',pre:1140,cin:'2026-07-02',cout:'2026-07-05',envio:'inmediata',con:'Patricia Vaca',contel:'70055443',notas:'',estado:'pend_enviar',factura:null,canal:'Email',fcontacto:'2026-06-21',fcreado:'2026-06-22'},
+      {id:'r4',user:'u2',emp:'c4',hue:'Marco Justiniano',pre:255,cin:'2026-06-12',cout:'2026-06-14',envio:'checkout',con:'Andrés Roca',contel:'73122334',notas:'',estado:'pend_pagar',factura:{name:'Factura_Tigo_0142.pdf',by:'u3'},facturaNum:'4520142',comprobante:null,canal:'WhatsApp',fcontacto:'2026-06-04',fcreado:'2026-06-05'},
+      {id:'r5',user:'u4',emp:'c1',hue:'Daniela Suárez',pre:310,cin:'2026-07-10',cout:'2026-07-12',envio:'checkout',con:'Mariana López',contel:'72100100',notas:'',estado:'pend_facturar',factura:null,canal:'Teléfono',fcontacto:'2026-06-24',fcreado:'2026-06-24'},
+      {id:'r6',user:'u2',emp:'c5',hue:'Cuadrilla mina (2 hab.)',pre:960,cin:'2026-06-20',cout:'2026-06-24',envio:'inmediata',con:'Hugo Camacho',contel:'71234567',notas:'',estado:'cerrado',factura:{name:'Factura_SanCristobal_0211.pdf',by:'u3'},facturaNum:'4520211',comprobante:{name:'Transferencia_SanCristobal.pdf',by:'u3'},canal:'Email',fcontacto:'2026-06-17',fcreado:'2026-06-18'}
+    ]
+  };
+}
+
+let DB=null, _fsUnsub=null;
+const STATE_DOC=()=>FS.collection('app').doc('state');
+function seedState(){const s=seed();return {empresas:s.empresas,confs:s.confs,alertasOk:{}};}
+function save(){ if(!DB)return; STATE_DOC().set({empresas:DB.empresas,confs:DB.confs,alertasOk:DB.alertasOk||{}}).catch(e=>toast('Error al guardar: '+(e.message||e))); }
+function startSync(){
+  if(_fsUnsub)return;
+  _fsUnsub=STATE_DOC().onSnapshot(snap=>{
+    let d=snap.exists?snap.data():null;
+    if(!d){const s=seedState();STATE_DOC().set(s);d=s;}
+    DB={empresas:d.empresas||[],confs:d.confs||[],alertasOk:d.alertasOk||{},usuarios:USUARIOS,currentUser:CURRENT};
+    renderUserPick();render();
+  },err=>{toast('Error de conexión: '+(err.message||err));});
+}
+function resetDemo(){ if(confirm('¿Reiniciar TODOS los datos a los de ejemplo? Esto afecta a todos los usuarios.')){STATE_DOC().set(seedState());toast('Datos reiniciados');} }
+
+let VIEW='tablero', FILTER='', SEARCH='', USERFILTER='todos';
+
+const empById = id => DB.empresas.find(e=>e.id===id)||{};
+const userById = id => DB.usuarios.find(u=>u.id===id)||{};
+function addDays(isoStr,n){const x=new Date(isoStr+'T12:00:00');x.setDate(x.getDate()+n);return x;}
+function asDate(isoStr){return new Date(isoStr+'T12:00:00');}
+function fmt(d){return d.toLocaleDateString('es-BO',{day:'2-digit',month:'short'});}
+function fmtFull(d){return d.toLocaleDateString('es-BO',{day:'2-digit',month:'long',year:'numeric'});}
+function iso(d){return d.toISOString().slice(0,10);}
+function avatarFor(name){const i=name.charCodeAt(0)%AVCOLORS.length;const ini=name.split(' ').map(s=>s[0]).slice(0,2).join('').toUpperCase();return {c:AVCOLORS[i],ini};}
+function money(n){return '$'+Number(n).toLocaleString('es-BO');}
+function nights(c){return Math.max(1,Math.round((asDate(c.cout)-asDate(c.cin))/86400000));}
+function daysTo(d){return Math.round((d-TODAY)/86400000);}
+
+function companyChip(e){
+  if(e.forma==='precompra') return '<span class="rule-chip pc">Pre-compra</span>';
+  const t = e.plazo>0 ? ('Crédito '+e.plazo+'d') : 'Crédito · contado';
+  return '<span class="rule-chip">'+t+'</span>';
+}
+function nochesRestantes(empId){
+  const e=empById(empId); if(e.forma!=='precompra')return null;
+  const used=DB.confs.filter(c=>c.emp===empId).reduce((s,c)=>s+nights(c),0);
+  return {comp:e.noches||0,used,rest:(e.noches||0)-used};
+}
+
+// next pending action for a confirmation -> {tipo,date,kind}
+function nextAction(c){
+  const e=empById(c.emp);
+  if(e.forma==='precompra'){
+    if(c.estado==='pend_enviar') return {tipo:'Enviar EC + factura',date:asDate(c.fcreado),kind:'pc'};
+    return null;
+  }
+  // credito
+  const envioDate = c.envio==='inmediata' ? c.fcreado : c.cout;
+  if(c.estado==='pend_facturar') return {tipo:'Facturar',date:asDate(envioDate),kind:'fact'};
+  if(c.estado==='pend_pagar')    return {tipo:'Cobrar',date:addDays(envioDate,e.plazo||0),kind:'cobro'};
+  return null;
+}
+function estadoBadge(c){
+  if(c.estado==='pend_facturar') return '<span class="badge b-amber">● Pendiente por facturar</span>';
+  if(c.estado==='pend_enviar')   return '<span class="badge b-violet">● Enviar EC + factura</span>';
+  if(c.estado==='pend_pagar')    return '<span class="badge b-blue">● Pendiente por pagar</span>';
+  if(c.estado==='cerrado')       return '<span class="badge b-green">✓ Cerrado (pre-pago)</span>';
+  return '<span class="badge b-green">✓ Pagado</span>';
+}
+
+document.querySelectorAll('#nav a').forEach(a=>a.onclick=()=>{VIEW=a.dataset.v;document.querySelectorAll('#nav a').forEach(x=>x.classList.toggle('active',x===a));render();window.scrollTo(0,0);});
+function switchUser(id){DB.currentUser=id;USERFILTER='todos';FILTER='';save();renderUserPick();render();}
+function showLogin(){$('loginScreen').style.display='flex';$('li_pass').value='';$('li_err').textContent='';setTimeout(()=>$('li_user').focus(),60);}
+function hideLogin(){$('loginScreen').style.display='none';}
+function doLogin(){
+  const u=$('li_user').value.trim().toLowerCase();const p=$('li_pass').value;
+  if(!u||!p){$('li_err').textContent='Escribí usuario y contraseña.';return;}
+  $('li_err').textContent='Ingresando…';
+  AUTH.signInWithEmailAndPassword(u+EMAIL_DOMAIN,p).catch(e=>{$('li_err').textContent='Usuario o contraseña incorrectos.';});
+}
+function logout(){AUTH.signOut();}
+function rolName(r){return {ventas:'Ventas',reservas:'Reservas',contabilidad:'Contabilidad',admin:'Administrador'}[r]||r;}
+function renderUserPick(){
+  const u=userById(DB.currentUser);const av=avatarFor(u.nombre||'?');
+  $('userName').textContent=u.nombre||'';
+  $('userRole').textContent=rolName(u.rol||'');
+  $('userAv').textContent=av.ini;$('userAv').style.background=av.c;
+  const rb=$('resetBtn');if(rb)rb.style.display=(u.rol==='admin')?'':'none';
+  renderTeam();
+}
+function renderTeam(){
+  if(!$('teamStack'))return;
+  $('teamStack').innerHTML='<span class="team-lbl">Con acceso</span>'+DB.usuarios.map((u,i)=>{const av=avatarFor(u.nombre);const cur=u.id===DB.currentUser;return `<span class="avatar team-av" style="background:${av.c};margin-left:${i?-9:0}px;${cur?'box-shadow:0 0 0 2px var(--red);position:relative;z-index:2':''}" title="${u.nombre} · ${rolName(u.rol)} · usuario: ${u.user}">${av.ini}</span>`;}).join('');
+}
+function render(){
+  if(!DB)return;
+  updateAlertBadge();
+  if(VIEW==='tablero') renderTablero();
+  else if(VIEW==='confirmaciones') renderConfs();
+  else if(VIEW==='calendario') renderCalendar();
+  else if(VIEW==='alertas') renderAlertas();
+  else if(VIEW==='empresas') renderEmpresas();
+  else if(VIEW==='usuarios') renderUsuarios();
+}
+function updateAlertBadge(){const ac=computeAlertas().filter(a=>!a.ok).length;const al=document.querySelector('#nav a[data-v="alertas"]');if(al)al.innerHTML='🚨 Alertas'+(ac?` <span style="background:var(--red);color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:800">${ac}</span>`:'');}
+
+/* ---------- TABLERO ---------- */
+function renderTablero(){
+  const pf=DB.confs.filter(c=>c.estado==='pend_facturar'||c.estado==='pend_enviar').length;
+  const pp=DB.confs.filter(c=>c.estado==='pend_pagar').length;
+  let vencidas=0,proximas=0;
+  DB.confs.forEach(c=>{const a=nextAction(c);if(a){const dt=daysTo(a.date);if(dt<0)vencidas++;else if(dt<=3)proximas++;}});
+  const rem=DB.confs.map(c=>({c,a:nextAction(c)})).filter(x=>x.a).sort((p,q)=>p.a.date-q.a.date).slice(0,6);
+  const pc=DB.empresas.filter(e=>e.forma==='precompra');
+
+  $('app').innerHTML=`
+  <div class="page-head">
+    <div><h1>Tablero general</h1><div class="sub">Hoy es ${fmtFull(TODAY)} · viendo como <b>${userById(DB.currentUser).nombre}</b></div></div>
+    <button class="btn btn-ghost" onclick="exportCSV()">⬇ Exportar para contabilidad</button>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="n" style="color:var(--amber)">${pf}</div><div class="l"><span class="dot" style="background:var(--amber)"></span>Por facturar / enviar</div></div>
+    <div class="kpi"><div class="n" style="color:var(--blue)">${pp}</div><div class="l"><span class="dot" style="background:var(--blue)"></span>Pendientes por pagar</div></div>
+    <div class="kpi"><div class="n" style="color:var(--red)">${vencidas}</div><div class="l"><span class="dot" style="background:var(--red)"></span>Vencidas (atrasadas)</div></div>
+    <div class="kpi"><div class="n" style="color:var(--amber)">${proximas}</div><div class="l"><span class="dot" style="background:var(--amber)"></span>Próximas (≤3 días)</div></div>
+  </div>
+  <div class="grid-2c">
+    <div class="card">
+      <div class="card-h"><div class="t">🔔 Próximos recordatorios</div><span class="mini">Qué hacer y para cuándo</span></div>
+      <div class="card-b">
+        ${rem.length?rem.map(({c,a})=>{
+          const e=empById(c.emp);const dt=daysTo(a.date);const late=dt<0;const soon=dt>=0&&dt<=3;
+          const when=late?`Hace ${-dt}d`:(dt===0?'Hoy':(dt===1?'Mañana':`En ${dt}d`));
+          return `<div class="reminder">
+            <div class="rem-when" style="background:${late?'var(--red-soft)':(soon?'var(--amber-soft)':'var(--gray-soft)')};color:${late?'var(--red-d)':(soon?'var(--amber)':'var(--grayp)')}">${when}</div>
+            <div style="flex:1">
+              <div style="font-weight:800">${a.tipo} · ${e.nombre}</div>
+              <div class="mini">${fmtFull(a.date)} · ${c.hue} · Contacto: ${c.con} (${c.contel})</div>
+            </div>
+            ${estadoBadge(c)}
+          </div>`;
+        }).join(''):'<div class="empty">Sin recordatorios pendientes.</div>'}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><div class="t">🎟️ Bolsa de pre-compra</div></div>
+      <div class="card-b" style="padding:0">
+        ${pc.length?pc.map(e=>{
+          const n=nochesRestantes(e.id);const pct=Math.max(0,Math.min(100,Math.round(n.rest/n.comp*100)));
+          const low=n.rest<=5;
+          return `<div class="pc-row">
+            <div class="pc-top"><div style="font-weight:800">${e.nombre}</div>
+              <div style="font-weight:800;color:${low?'var(--red-d)':'var(--violet)'}">${n.rest} <span class="mini">/ ${n.comp} noches</span></div></div>
+            <div class="nbar"><i style="width:${pct}%;background:${low?'var(--red)':'var(--violet)'}"></i></div>
+            <div class="mini" style="margin-top:5px">${n.used} usadas${low?' · ⚠ quedan pocas':''}</div>
+          </div>`;
+        }).join(''):'<div class="empty">No hay empresas pre-compra.</div>'}
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ---------- ALERTAS (consistencia) ---------- */
+function computeAlertas(){
+  const A=[];const ok=DB.alertasOk||{};
+  const add=(sev,icon,titulo,detalle,fix)=>{const key=titulo+'|'+((fix&&(fix.conf||fix.emp))||'');A.push({sev,icon,titulo,detalle,fix,key,ok:!!ok[key]});};
+  DB.confs.forEach(c=>{
+    const e=empById(c.emp);const ref=`${e.nombre} · ${c.hue}`;
+    if(asDate(c.cout)<=asDate(c.cin)) add('alta','📅','Fechas incoherentes',`${ref}: el check-out (${fmt(asDate(c.cout))}) no es posterior al check-in (${fmt(asDate(c.cin))}).`,{conf:c.id});
+    if(!c.con||c.con==='—'||!c.contel) add('media','📇','Falta contacto',`${ref}: sin nombre o número de quien solicitó — no se puede coordinar pago/factura.`,{conf:c.id});
+    if(!c.canal) add('media','💬','Sin origen del chat',`${ref}: falta el canal y la fecha en que escribió — no se puede rastrear la conversación.`,{conf:c.id});
+    if((c.estado==='pend_pagar'||c.estado==='pagado')&&!c.factura) add('alta','🧾','Facturada sin factura adjunta',`${ref}: el estado indica facturada pero no hay PDF de factura cargado.`,{conf:c.id});
+    if(c.factura&&!c.facturaNum) add('media','#️⃣','Factura sin N°',`${ref}: la factura está adjunta pero no tiene número registrado.`,{conf:c.id});
+    if(c.estado==='pagado'&&!c.comprobante) add('media','💵','Pagada sin comprobante',`${ref}: marcada como pagada pero sin comprobante de pago adjunto.`,{conf:c.id});
+    const tt=(e.tarifas||[]).filter(t=>t.precio>0);
+    if(tt.length&&c.pre){const pn=c.pre/nights(c);const min=Math.min(...tt.map(t=>t.precio));if(pn<min-0.5) add('media','💲','Precio por debajo de tarifa',`${ref}: el precio por noche ($${Math.round(pn)}) está por debajo de la tarifa mínima negociada ($${min}).`,{conf:c.id});}
+  });
+  DB.empresas.forEach(e=>{
+    const tieneConfs=DB.confs.some(c=>c.emp===e.id);
+    if(tieneConfs&&!(e.tarifas||[]).filter(t=>t.precio>0).length) add('media','🏷️','Empresa sin tarifas',`${e.nombre} tiene confirmaciones pero no tiene tarifas cargadas en la base de datos.`,{emp:e.id});
+    if(e.forma==='precompra'){const nr=nochesRestantes(e.id);
+      if(nr.rest<0) add('alta','🎟️','Pre-compra sobrevendida',`${e.nombre}: la bolsa quedó en ${nr.rest} (usaron ${nr.used} de ${nr.comp} noches).`,{emp:e.id});
+      else if(nr.rest<=5) add('media','🎟️','Pre-compra casi agotada',`${e.nombre}: quedan ${nr.rest} noches de ${nr.comp}.`,{emp:e.id});
+    }
+  });
+  const order={alta:0,media:1};
+  return A.sort((a,b)=>order[a.sev]-order[b.sev]);
+}
+function resolverAlerta(key){DB.alertasOk=DB.alertasOk||{};DB.alertasOk[key]=true;save();render();toast('Alerta marcada como resuelta ✓');}
+function reabrirAlerta(key){if(DB.alertasOk)delete DB.alertasOk[key];save();render();}
+function renderAlertas(){
+  const A=computeAlertas();const pend=A.filter(a=>!a.ok);const res=A.filter(a=>a.ok);
+  const alta=pend.filter(a=>a.sev==='alta').length, media=pend.filter(a=>a.sev==='media').length;
+  $('app').innerHTML=`
+  <div class="page-head"><div><h1>Alertas</h1><div class="sub">Revisa las confirmaciones contra la base de datos y marca todo lo que no cuadra. Tildá "Listo" cuando se resuelva o si internamente ya se entendió. (Las fechas de pago/factura están en el Calendario.)</div></div></div>
+  <div class="kpis" style="grid-template-columns:repeat(2,1fr);max-width:520px">
+    <div class="kpi"><div class="n" style="color:var(--red)">${alta}</div><div class="l"><span class="dot" style="background:var(--red)"></span>Críticas</div></div>
+    <div class="kpi"><div class="n" style="color:var(--amber)">${media}</div><div class="l"><span class="dot" style="background:var(--amber)"></span>Para revisar</div></div>
+  </div>
+  <div class="card"><div class="card-b">
+    ${pend.length?pend.map(a=>{
+      const col=a.sev==='alta'?{bg:'var(--red-soft)',cl:'var(--red-d)',tx:'CRÍTICA'}:{bg:'var(--amber-soft)',cl:'var(--amber)',tx:'REVISAR'};
+      const btn=(a.fix&&a.fix.conf)?`<button class="btn btn-ghost btn-sm" onclick="openEditConf('${a.fix.conf}')">Revisar</button>`:((a.fix&&a.fix.emp)?`<button class="btn btn-ghost btn-sm" onclick="openEmpEdit('${a.fix.emp}')">Revisar</button>`:'');
+      return `<div class="reminder">
+        <div class="rem-when" style="background:${col.bg};color:${col.cl};min-width:78px">${col.tx}</div>
+        <div style="flex:1"><div style="font-weight:800">${a.icon} ${a.titulo}</div><div class="mini">${a.detalle}</div></div>
+        <div class="row-actions">${btn}<button class="btn btn-ghost btn-sm" onclick="resolverAlerta(this.dataset.k)" data-k="${a.key.replace(/"/g,'&quot;')}" title="Marcar como resuelta o entendida">✓ Listo</button></div>
+      </div>`;
+    }).join(''):'<div class="empty">🎉 Todo en orden. No hay alertas pendientes.</div>'}
+  </div></div>
+  ${res.length?`<div class="card" style="margin-top:16px"><div class="card-h"><div class="t">✓ Resueltas (${res.length})</div><span class="mini">marcadas como listas o entendidas</span></div><div class="card-b">
+    ${res.map(a=>`<div class="reminder"><div class="rem-when" style="background:var(--green-soft);color:var(--green);min-width:78px">LISTO</div><div style="flex:1"><div style="font-weight:700;color:var(--muted)">${a.icon} ${a.titulo}</div><div class="mini">${a.detalle}</div></div><button class="btn btn-ghost btn-sm" onclick="reabrirAlerta(this.dataset.k)" data-k="${a.key.replace(/"/g,'&quot;')}">↩ Reabrir</button></div>`).join('')}
+  </div></div>`:''}`;
+}
+
+/* ---------- CONFIRMACIONES ---------- */
+function renderConfs(){
+  const tabs=[['','Todas'],['porfact','Por facturar/enviar'],['pend_pagar','Por pagar'],['cerradas','Cobradas/cerradas']];
+  const overseer=['admin','contabilidad'].includes(userById(DB.currentUser).rol);
+  let list=DB.confs.slice().sort((a,b)=>asDate(b.fcreado)-asDate(a.fcreado));
+  if(USERFILTER!=='todos') list=list.filter(c=>c.user===USERFILTER);
+  if(FILTER==='porfact') list=list.filter(c=>c.estado==='pend_facturar'||c.estado==='pend_enviar');
+  else if(FILTER==='pend_pagar') list=list.filter(c=>c.estado==='pend_pagar');
+  else if(FILTER==='cerradas') list=list.filter(c=>c.estado==='pagado'||c.estado==='cerrado');
+  if(SEARCH) list=list.filter(c=>(c.hue+empById(c.emp).nombre+c.con).toLowerCase().includes(SEARCH.toLowerCase()));
+  const personUI = overseer
+    ? `<span style="display:flex;align-items:center;gap:7px;margin-left:6px"><span class="mini" style="font-weight:800;color:var(--muted)">Subido por</span><select onchange="USERFILTER=this.value;renderConfs()" style="border:1px solid var(--line);border-radius:20px;padding:7px 12px;font-weight:700;background:#fff;cursor:pointer"><option value="todos" ${USERFILTER==='todos'?'selected':''}>Todos</option>${DB.usuarios.map(u=>`<option value="${u.id}" ${USERFILTER===u.id?'selected':''}>${u.nombre}${u.id===DB.currentUser?' (yo)':''}</option>`).join('')}</select></span>`
+    : `<button class="chip-f ${USERFILTER===DB.currentUser?'on':''}" onclick="USERFILTER=(USERFILTER===DB.currentUser?'todos':DB.currentUser);renderConfs()">Las que subí yo</button>`;
+
+  $('app').innerHTML=`
+  <div class="page-head">
+    <div><h1>Confirmaciones</h1><div class="sub">Cada vendedor sube acá sus reservas confirmadas. Se clasifican según la empresa y el tipo de envío.</div></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-ghost" onclick="openConf()" title="Cargar sin PDF">A mano</button>
+      <button class="btn btn-red" onclick="startNewConf()">＋ Nueva confirmación (subir PDF)</button>
+    </div>
+  </div>
+  <div class="filters">
+    ${tabs.map(t=>`<button class="chip-f ${FILTER===t[0]?'on':''}" onclick="setFilter('${t[0]}')">${t[1]}</button>`).join('')}
+    ${personUI}
+    <input class="search" placeholder="Buscar empresa, huésped o contacto…" value="${SEARCH}" oninput="SEARCH=this.value;renderConfs()">
+  </div>
+  <div class="card">
+    <div class="card-b" style="padding:0">
+      <table class="t">
+        <thead><tr>
+          <th>Subió</th><th>Empresa / Cobro</th><th>Huésped</th><th>Estadía</th><th>Precio</th>
+          <th>Contacto</th><th>Estado</th><th>Documentos</th><th></th>
+        </tr></thead>
+        <tbody>
+        ${list.length?list.map(c=>{
+          const e=empById(c.emp);const u=userById(c.user);const av=avatarFor(u.nombre);
+          return `<tr>
+            <td><div class="who"><span class="avatar" style="background:${av.c}">${av.ini}</span><div><div style="font-weight:700">${u.nombre.split(' ')[0]}</div><div class="mini">subió ${fmt(asDate(c.fcreado))}</div></div></div></td>
+            <td><div class="emp">${e.nombre}</div>${companyChip(e)} ${e.forma==='credito'?`<div class="mini" style="margin-top:3px">${c.envio==='inmediata'?'Factura: enviar ya':'Factura: al check-out'}</div>`:''}</td>
+            <td>${c.hue}${c.notas?`<div class="mini">📝 ${c.notas}</div>`:''}</td>
+            <td>${fmt(asDate(c.cin))} → ${fmt(asDate(c.cout))}<div class="mini">${nights(c)} noche${nights(c)!==1?'s':''}</div></td>
+            <td class="price">${money(c.pre)}</td>
+            <td>${c.con}<div class="mini">${c.contel||''}</div>${c.canal?`<div class="mini" style="color:var(--violet);font-weight:700;margin-top:3px">vía ${c.canal}${c.fcontacto?(' · '+fmt(asDate(c.fcontacto))):''}</div>`:''}</td>
+            <td>${estadoBadge(c)}</td>
+            <td>${docsCell(c)}</td>
+            <td><div class="row-actions">${rowActions(c)}</div></td>
+          </tr>`;
+        }).join(''):'<tr><td colspan="9"><div class="empty">No hay confirmaciones con este filtro.</div></td></tr>'}
+        </tbody>
+      </table>
+    </div>
+  </div>`;
+}
+function chk(id,kind,done,label,pc){
+  return `<button class="chkbtn ${pc?'pc':''} ${done?'on':''}" onclick="toggleChk('${id}','${kind}')"><span class="cbox">${done?'✓':''}</span>${label}</button>`;
+}
+function rowActions(c){
+  const e=empById(c.emp);
+  let checks='';
+  if(e.forma==='precompra'){
+    checks=chk(c.id,'enviado',c.estado==='cerrado','Enviado (EC+factura)',true);
+  } else {
+    const fact=(c.estado==='pend_pagar'||c.estado==='pagado');
+    const pag=(c.estado==='pagado');
+    checks=chk(c.id,'fact',fact,'Facturado')+chk(c.id,'pag',pag,'Pagado');
+  }
+  return `<div class="checklist">${checks}<div style="display:flex;gap:6px;margin-top:2px"><button class="ico-btn" title="Editar confirmación" onclick="openEditConf('${c.id}')">✎</button><button class="ico-btn" title="Eliminar" onclick="delConf('${c.id}')">🗑</button></div></div>`;
+}
+function toggleChk(id,kind){
+  const c=DB.confs.find(x=>x.id===id);
+  if(kind==='enviado'){ c.estado = (c.estado==='cerrado') ? 'pend_enviar' : 'cerrado'; }
+  else if(kind==='fact'){
+    const isFact=(c.estado==='pend_pagar'||c.estado==='pagado');
+    c.estado = isFact ? 'pend_facturar' : 'pend_pagar';
+  } else if(kind==='pag'){
+    c.estado = (c.estado==='pagado') ? 'pend_pagar' : 'pagado';
+  }
+  save();render();
+}
+function docsCell(c){
+  const by=(d)=>d&&d.by?`<span class="mini" style="display:block">por ${userById(d.by).nombre.split(' ')[0]}</span>`:'';
+  const fac = c.factura
+    ? `<div><a class="file-link" href="${c.factura.url||'#'}" ${c.factura.url?'target="_blank"':'onclick="return false"'} title="Ver factura">📄 Factura${c.facturaNum?(' N° '+c.facturaNum):''}</a> <button class="ico-btn" style="width:24px;height:24px;font-size:12px" title="Editar N° de factura" onclick="editNum('${c.id}')">✎</button>${by(c.factura)}</div>`
+    : `<label class="upload-lbl">⬆ Factura<input type="file" style="display:none" onchange="uploadFactura('${c.id}',this)"></label>`;
+  const comp = c.comprobante
+    ? `<div><a class="file-link" href="${c.comprobante.url||'#'}" ${c.comprobante.url?'target="_blank"':'onclick="return false"'} title="Ver comprobante de pago">🧾 Comprobante</a>${by(c.comprobante)}</div>`
+    : `<label class="upload-lbl">⬆ Comprobante<input type="file" style="display:none" onchange="uploadComprobante('${c.id}',this)"></label>`;
+  const conf = c.confpdf
+    ? `<a class="file-link" href="${c.confpdf.url||'#'}" ${c.confpdf.url?'target="_blank"':'onclick="return false"'} style="color:var(--violet)" title="Ver confirmación original">📄 Confirmación</a>`
+    : '';
+  return `<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start">${conf}${fac}${comp}</div>`;
+}
+function setFilter(f){FILTER=f;renderConfs();}
+function adv(id,to){const c=DB.confs.find(x=>x.id===id);c.estado=to;save();render();
+  toast(to==='pend_pagar'?'Facturada → pendiente por pagar':(to==='cerrado'?'Estado de cuenta + factura enviados ✓':'¡Cobro registrado! ✓'));}
+function reopen(id){const c=DB.confs.find(x=>x.id===id);const e=empById(c.emp);
+  c.estado=e.forma==='precompra'?'pend_enviar':(c.factura?'pend_pagar':'pend_facturar');save();render();}
+function delConf(id){if(confirm('¿Eliminar esta confirmación?')){DB.confs=DB.confs.filter(x=>x.id!==id);save();render();toast('Eliminada');}}
+function parseFacturaNum(t){
+  const flat=t.replace(/[ \t]+/g,' ');
+  const m=flat.match(/factura\s*(?:electr[oó]nica\s*)?(?:n[°º.]?|nro\.?|no\.?|num(?:ero)?\.?)\s*[:\-]?\s*([0-9]{1,12})/i);
+  return m?m[1]:'';
+}
+async function uploadFactura(id,inp){
+  const f=inp.files[0];if(!f)return;const c=DB.confs.find(x=>x.id===id);
+  c.factura={name:f.name,by:CURRENT};
+  let num='';
+  if(window.pdfjsLib && /\.pdf$/i.test(f.name)){
+    try{
+      const buf=await f.arrayBuffer();const pdf=await pdfjsLib.getDocument({data:buf}).promise;let text='';
+      for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);const tc=await pg.getTextContent();text+=tc.items.map(i=>i.str).join(' ')+' ';}
+      num=parseFacturaNum(text);
+    }catch(e){}
+  }
+  if(num){ c.facturaNum=num; }
+  else { const m=prompt('No detecté el N° de factura solo. Escribilo (o dejá en blanco y editá luego con ✎):', c.facturaNum||''); if(m!==null && m.trim()!=='') c.facturaNum=m.trim(); }
+  if(c.estado==='pend_facturar')c.estado='pend_pagar';
+  save();render();toast(num?('Factura leída · N° '+num+' ✓'):'Factura adjuntada ✓');
+}
+function editNum(id){
+  const c=DB.confs.find(x=>x.id===id);
+  const num=prompt('Número de factura:', c.facturaNum||'');
+  if(num===null)return; c.facturaNum=num.trim(); save();render();toast('N° de factura actualizado');
+}
+function uploadComprobante(id,inp){
+  const f=inp.files[0];if(!f)return;const c=DB.confs.find(x=>x.id===id);
+  c.comprobante={name:f.name,by:CURRENT};
+  let msg='Comprobante adjuntado ✓';
+  if(c.estado==='pend_pagar'){c.estado='pagado';msg='Comprobante adjuntado · marcado como pagado ✓';}
+  save();render();toast(msg);
+}
+
+/* ---------- CALENDARIO ---------- */
+let calMonth=5, calYear=2026;
+function renderCalendar(){
+  const monthNames=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const first=new Date(calYear,calMonth,1);
+  let startDow=(first.getDay()+6)%7;
+  const daysInMonth=new Date(calYear,calMonth+1,0).getDate();
+  const prevDays=new Date(calYear,calMonth,0).getDate();
+  const evs={};
+  DB.confs.forEach(c=>{
+    const a=nextAction(c);if(!a)return;const k=iso(a.date);const late=daysTo(a.date)<0;
+    (evs[k]=evs[k]||[]).push({tipo:a.tipo,emp:empById(c.emp).nombre,kind:a.kind,late});
+  });
+  let cells='';
+  ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].forEach(d=>cells+=`<div class="cal-dow">${d}</div>`);
+  for(let i=0;i<startDow;i++) cells+=`<div class="cal-cell out"><div class="cal-day">${prevDays-startDow+i+1}</div></div>`;
+  for(let d=1;d<=daysInMonth;d++){
+    const dd=new Date(calYear,calMonth,d);const k=iso(dd);const isToday=k===iso(TODAY);
+    const evlist=(evs[k]||[]).map(e=>{
+      const cls=e.late?'ev-late':(e.kind==='fact'?'ev-fact':(e.kind==='pc'?'ev-pc':'ev-cobro'));
+      const ic=e.kind==='cobro'?'💲':(e.kind==='pc'?'✉':'🧾');
+      return `<div class="cal-ev ${cls}">${ic} ${e.tipo.split(' ')[0]} · ${e.emp.split(' ')[0]}</div>`;
+    }).join('');
+    cells+=`<div class="cal-cell ${isToday?'today':''}"><div class="cal-day">${d}${isToday?' · hoy':''}</div>${evlist}</div>`;
+  }
+  $('app').innerHTML=`
+  <div class="page-head">
+    <div><h1>Calendario</h1><div class="sub">Solo lectura: toma las confirmaciones ya cargadas y las cruza con la base de datos (regla de cada empresa) para marcar las fechas — 🧾 facturar · 💲 cobrar · ✉ enviar estado de cuenta. Se actualiza solo.</div></div>
+  </div>
+  <div class="card" style="padding:18px 20px">
+    <div class="cal-head">
+      <h2 style="margin:0;font-size:18px;font-weight:800">${monthNames[calMonth]} ${calYear}</h2>
+      <div class="cal-nav">
+        <button class="ico-btn" onclick="calMove(-1)">‹</button>
+        <button class="btn btn-ghost btn-sm" onclick="calToday()">Hoy</button>
+        <button class="ico-btn" onclick="calMove(1)">›</button>
+      </div>
+    </div>
+    <div class="cal-grid">${cells}</div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--amber)"></span>Facturar</span>
+      <span><span class="dot" style="background:var(--blue)"></span>Cobrar</span>
+      <span><span class="dot" style="background:var(--violet)"></span>Enviar EC+factura (pre-compra)</span>
+      <span><span class="dot" style="background:var(--red)"></span>Atrasado</span>
+    </div>
+  </div>`;
+}
+function calMove(n){calMonth+=n;if(calMonth<0){calMonth=11;calYear--;}if(calMonth>11){calMonth=0;calYear++;}renderCalendar();}
+function calToday(){calMonth=5;calYear=2026;renderCalendar();}
+
+/* ---------- EMPRESAS ---------- */
+function renderEmpresas(){
+  $('app').innerHTML=`
+  <div class="page-head">
+    <div><h1>Empresas</h1><div class="sub">La forma de cobro define el flujo. En pre-compra se ve el saldo de noches restantes.</div></div>
+    <button class="btn btn-red" onclick="openEmp()">＋ Nueva empresa</button>
+  </div>
+  <div class="card"><div class="card-b" style="padding:0">
+    <table class="t">
+      <thead><tr><th>Empresa</th><th>NIT</th><th>Forma de cobro</th><th>Detalle</th><th>Tarifas</th><th>Conf.</th><th></th></tr></thead>
+      <tbody>
+      ${DB.empresas.map(e=>{
+        const n=DB.confs.filter(c=>c.emp===e.id).length;
+        let detalle;
+        if(e.forma==='precompra'){const nr=nochesRestantes(e.id);const pct=Math.max(0,Math.min(100,Math.round(nr.rest/nr.comp*100)));const low=nr.rest<=5;
+          detalle=`<div style="font-weight:700;color:${low?'var(--red-d)':'var(--violet)'}">${nr.rest} de ${nr.comp} noches</div><div class="nbar" style="max-width:160px"><i style="width:${pct}%;background:${low?'var(--red)':'var(--violet)'}"></i></div>`;
+        } else { detalle=`<span class="mini">${e.plazo>0?('Cobro a '+e.plazo+' días de la factura'):'Paga al contado al facturar'}</span>`; }
+        const tar=(e.tarifas||[]).filter(t=>t.tipo||t.precio);
+        const tarCell=tar.length?tar.map(t=>`<span class="rule-chip" style="margin:0 4px 4px 0;display:inline-block">${t.tipo||'—'}: $${t.precio}</span>`).join(''):'<span class="mini">Sin tarifas</span>';
+        return `<tr>
+          <td class="emp">${e.nombre}<div class="mini">${e.contacto||'—'}${e.contactoTel?(' · '+e.contactoTel):''}</div></td>
+          <td class="muted">${e.nit||'—'}</td>
+          <td>${companyChip(e)}</td>
+          <td>${detalle}</td>
+          <td style="max-width:220px">${tarCell}</td>
+          <td><span class="badge b-gray">${n}</span></td>
+          <td><div class="row-actions"><button class="ico-btn" onclick="openEmpEdit('${e.id}')" title="Ver / editar">✎</button><button class="ico-btn" onclick="delEmp('${e.id}')" title="Eliminar">🗑</button></div></td>
+        </tr>`;
+      }).join('')}
+      </tbody>
+    </table>
+  </div></div>`;
+}
+function delEmp(id){if(DB.confs.some(c=>c.emp===id)){toast('No se puede: tiene confirmaciones cargadas');return;}if(confirm('¿Eliminar empresa?')){DB.empresas=DB.empresas.filter(e=>e.id!==id);save();render();}}
+
+/* ---------- USUARIOS ---------- */
+function renderUsuarios(){
+  if(userById(DB.currentUser).rol!=='admin'){
+    $('app').innerHTML=`<div class="page-head"><div><h1>Usuarios</h1></div></div>
+    <div class="card"><div class="empty" style="padding:64px 24px">
+      <div style="font-size:38px">🔒</div>
+      <div style="font-weight:800;font-size:17px;color:var(--ink);margin-top:12px">Acceso restringido</div>
+      <div style="margin-top:8px">Solo el <b>administrador</b> puede ver los usuarios, accesos y contraseñas.<br>Estás conectado como <b>${userById(DB.currentUser).nombre}</b> · ${rolName(userById(DB.currentUser).rol)}.</div>
+    </div></div>`;
+    return;
+  }
+  const rolBadge={ventas:'<span class="badge b-blue">Ventas</span>',reservas:'<span class="badge b-violet">Reservas</span>',contabilidad:'<span class="badge b-green">Contabilidad</span>',admin:'<span class="badge b-red">Administrador</span>'};
+  $('app').innerHTML=`
+  <div class="page-head"><div><h1>Usuarios</h1><div class="sub">4 usuarios con acceso. Todos pueden hacer todo — el rol solo identifica quién subió cada cosa.</div></div></div>
+  <div class="kpis" style="grid-template-columns:repeat(2,1fr)">
+    ${DB.usuarios.map(u=>{
+      const av=avatarFor(u.nombre);const sub=DB.confs.filter(c=>c.user===u.id).length;
+      const conectado=u.id===DB.currentUser;
+      return `<div class="card" style="padding:18px 20px;${conectado?'box-shadow:0 0 0 2px var(--red)':''}">
+        <div class="who" style="margin-bottom:14px"><span class="avatar" style="width:46px;height:46px;font-size:17px;background:${av.c}">${av.ini}</span>
+          <div><div style="font-weight:800;font-size:16px">${u.nombre}</div>${rolBadge[u.rol]} <span class="badge b-green" style="margin-left:4px">● Activo</span>${conectado?' <span class="mini">(conectado ahora)</span>':''}</div></div>
+        <table style="width:100%;font-size:13px">
+          <tr><td class="muted" style="padding:4px 0">Usuario</td><td style="text-align:right;font-weight:700">${u.user}</td></tr>
+          <tr><td class="muted" style="padding:4px 0">Correo de acceso</td><td style="text-align:right;font-weight:700">${u.user}@controlfacturas.com</td></tr>
+          <tr><td class="muted" style="padding:4px 0">Permisos</td><td style="text-align:right;font-weight:700">Acceso total</td></tr>
+          <tr><td class="muted" style="padding:4px 0">Confirmaciones subidas</td><td style="text-align:right;font-weight:700">${sub}</td></tr>
+        </table>
+      </div>`;
+    }).join('')}
+  </div>
+  <div class="card" style="margin-top:18px;padding:16px 20px">
+    <div class="mini">🔐 Cada usuario entra con su <b>usuario y contraseña</b> (las contraseñas se guardan cifradas en el servidor; nadie las ve, ni el admin). Para cambiar una contraseña o agregar/quitar usuarios, se hace desde la consola de Firebase. Todo lo que carga cada persona queda registrado a su nombre.</div>
+  </div>`;
+}
+
+/* ---------- MODALS ---------- */
+function openModal(id){$(id).classList.add('on');}
+function closeModal(id){$(id).classList.remove('on');}
+let _pendingConfPdf=null;
+let _editId=null;
+function readPdf(inp){ if(inp.files[0]) processConfPdf(inp.files[0]); }
+function startNewConf(){ const p=$('confPdfPicker'); p.value=''; p.click(); }
+function onPickConfPdf(inp){ if(!inp.files[0])return; const f=inp.files[0]; openConf(); processConfPdf(f); inp.value=''; }
+async function processConfPdf(f){
+  if(!window.pdfjsLib){$('pdfStatus').innerHTML='<span style="color:var(--red-d)">El lector de PDF necesita conexión a internet.</span>';return;}
+  $('pdfStatus').textContent='Leyendo PDF…';
+  try{
+    const buf=await f.arrayBuffer();
+    const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+    let text='';
+    for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p);const tc=await page.getTextContent();text+=tc.items.map(i=>i.str).join(' ')+'\n';}
+    const got=parseConfText(text);
+    applyParsed(got);
+    _pendingConfPdf={name:f.name};
+    const n=['hue','empId','cin','cout','pre','contel'].filter(k=>got[k]).length;
+    $('pdfStatus').innerHTML=n? `<span style="color:var(--green);font-weight:700">✓ Leído · detecté ${n} dato(s). Revisá antes de guardar.</span>`
+      : `<span style="color:var(--amber);font-weight:700">Leí el PDF pero no reconocí campos. Mandame un PDF de muestra para calibrarlo.</span>`;
+  }catch(e){$('pdfStatus').innerHTML='<span style="color:var(--red-d)">No pude leer el PDF (¿es escaneado/imagen?). Cargá a mano.</span>';}
+}
+function toIso(d){if(!d)return '';const m=d.match(/([0-3]?\d)[\/\-\.]([01]?\d)[\/\-\.](\d{2,4})/);if(!m)return '';let dd=m[1],mm=m[2],yy=m[3];if(yy.length===2)yy='20'+yy;return yy+'-'+mm.padStart(2,'0')+'-'+dd.padStart(2,'0');}
+function parseConfText(t){
+  const flat=t.replace(/\r/g,' ').replace(/[ \t]+/g,' ');
+  const out={};
+  const grab=(re)=>{const m=flat.match(re);return m?m[1].trim():'';};
+  const STOP='(?:hu[eé]sped|pasajero|check|ingreso|entrada|llegada|salida|egreso|tarifa|precio|total|monto|importe|empresa|raz[oó]n|cliente|contacto|tel|fecha|nit|n[°º]|$)';
+  out.hue=grab(new RegExp('(?:hu[eé]sped|pasajero|nombre del pasajero|a nombre de)\\s*[:\\-]\\s*([A-Za-zÁÉÍÓÚáéíóúÑñ .\']{3,60}?)\\s*'+STOP,'i'));
+  const empName=grab(new RegExp('(?:empresa|raz[oó]n social|cliente)\\s*[:\\-]\\s*([A-Za-z0-9ÁÉÍÓÚáéíóúÑñ .&\'\\-]{2,60}?)\\s*'+STOP,'i'));
+  if(empName){const k=empName.toLowerCase();const e=DB.empresas.find(x=>k.includes(x.nombre.toLowerCase().split(' ')[0])||x.nombre.toLowerCase().includes(k.slice(0,6)));if(e)out.empId=e.id;else out.empName=empName;}
+  out.cin=toIso(grab(/(?:check[\s\-]?in|ingreso|entrada|llegada|fecha de ingreso)\s*[:\-]?\s*([0-3]?\d[\/\-\.][01]?\d[\/\-\.]\d{2,4})/i));
+  out.cout=toIso(grab(/(?:check[\s\-]?out|salida|egreso|fecha de salida)\s*[:\-]?\s*([0-3]?\d[\/\-\.][01]?\d[\/\-\.]\d{2,4})/i));
+  const price=grab(/(?:precio|tarifa|total|monto|importe)\s*[:\-]?\s*(?:USD|US\$|\$us|\$|Bs\.?)?\s*([\d][\d.,]{1,12})/i);
+  if(price)out.pre=price.replace(/\.(?=\d{3}\b)/g,'').replace(',','.').replace(/[^\d.]/g,'');
+  const email=flat.match(/[\w.\-]+@[\w.\-]+\.\w{2,}/);const phone=flat.match(/\b[67]\d{7}\b/);
+  out.contel=email?email[0]:(phone?phone[0]:'');
+  return out;
+}
+function applyParsed(g){
+  if(g.empId)$('f_emp').value=g.empId;
+  if(g.hue)$('f_hue').value=g.hue;
+  if(g.pre)$('f_pre').value=g.pre;
+  if(g.cin)$('f_in').value=g.cin;
+  if(g.cout)$('f_out').value=g.cout;
+  if(g.contel)$('f_contel').value=g.contel;
+  confRuleUI();
+}
+function openConf(){
+  $('f_emp').innerHTML=DB.empresas.map(e=>`<option value="${e.id}">${e.nombre}</option>`).join('');
+  ['f_hue','f_pre','f_con','f_contel','f_not'].forEach(x=>$(x).value='');
+  $('f_in').value=iso(TODAY);$('f_out').value=iso(addDays(iso(TODAY),2));$('f_envio').value='checkout';
+  $('f_canal').value='WhatsApp';$('f_fcont').value=iso(TODAY);
+  _pendingConfPdf=null;$('pdfStatus').textContent='';
+  _editId=null;$('confTitle').textContent='Nueva confirmación';
+  confRuleUI();openModal('ovConf');
+}
+function openEditConf(id){
+  const c=DB.confs.find(x=>x.id===id);if(!c)return;
+  $('f_emp').innerHTML=DB.empresas.map(e=>`<option value="${e.id}" ${e.id===c.emp?'selected':''}>${e.nombre}</option>`).join('');
+  $('f_hue').value=c.hue;$('f_pre').value=c.pre;$('f_in').value=c.cin;$('f_out').value=c.cout;
+  $('f_envio').value=c.envio||'checkout';$('f_con').value=c.con||'';$('f_contel').value=c.contel||'';
+  $('f_canal').value=c.canal||'WhatsApp';$('f_fcont').value=c.fcontacto||iso(TODAY);$('f_not').value=c.notas||'';
+  _pendingConfPdf=c.confpdf||null;$('pdfStatus').textContent=c.confpdf?('📄 '+c.confpdf.name):'';
+  _editId=id;$('confTitle').textContent='Editar confirmación';
+  confRuleUI();openModal('ovConf');
+}
+function confRuleUI(){
+  const e=empById($('f_emp').value);if(!e.forma)return;
+  if(e.forma==='precompra'){
+    $('envioFld').style.display='none';
+    const nr=nochesRestantes(e.id);const cin=$('f_in').value,cout=$('f_out').value;
+    let nn=0;try{nn=Math.max(1,Math.round((new Date(cout)-new Date(cin))/86400000));}catch(x){}
+    $('confHint').className='hintbox pc';
+    $('confHint').innerHTML=`<b>Pre-compra:</b> se descuenta de la bolsa y se envía <b>estado de cuenta + factura</b> al cargar. Quedan <b>${nr.rest}</b> noches; esta reserva usa <b>${nn||'—'}</b> → quedarían <b>${nr.rest-(nn||0)}</b>.`;
+  } else {
+    $('envioFld').style.display='block';
+    $('confHint').className='hintbox';
+    $('confHint').innerHTML=`<b>Cuentas por cobrar:</b> ${e.plazo>0?('el cobro vence '+e.plazo+' días después de enviar la factura.'):'paga al contado cuando se factura.'} Elegí abajo si la factura va al check-out o se manda ya.`;
+  }
+  const tt=(e.tarifas||[]).filter(t=>t.tipo||t.precio);
+  if(tt.length){ $('confHint').innerHTML += `<div style="margin-top:7px;padding-top:7px;border-top:1px solid rgba(0,0,0,.10)"><b>Tarifas negociadas:</b> ${tt.map(t=>`${t.tipo||'—'} $${t.precio}`).join(' · ')}</div>`; }
+}
+function saveConf(){
+  const emp=$('f_emp').value,hue=$('f_hue').value.trim(),pre=$('f_pre').value;
+  if(!hue||!pre){toast('Falta huésped o precio');return;}
+  const e=empById(emp);
+  const data={emp,hue,pre:Number(pre),cin:$('f_in').value,cout:$('f_out').value,envio:$('f_envio').value,
+    con:$('f_con').value.trim()||e.contacto||'—',contel:$('f_contel').value.trim(),
+    canal:$('f_canal').value,fcontacto:$('f_fcont').value,notas:$('f_not').value.trim(),confpdf:_pendingConfPdf};
+  if(_editId){
+    Object.assign(DB.confs.find(x=>x.id===_editId),data);
+    toast('Confirmación actualizada ✓');
+  } else {
+    DB.confs.push(Object.assign({id:'r'+Date.now(),user:DB.currentUser,
+      estado:e.forma==='precompra'?'pend_enviar':'pend_facturar',factura:null,facturaNum:'',comprobante:null,fcreado:iso(TODAY)},data));
+    toast('Confirmación cargada y clasificada ✓');
+  }
+  _pendingConfPdf=null;_editId=null;
+  save();closeModal('ovConf');VIEW='confirmaciones';document.querySelectorAll('#nav a').forEach(x=>x.classList.toggle('active',x.dataset.v==='confirmaciones'));render();
+}
+let _editEmpId=null;
+function addTarifaRow(tipo,precio){
+  const div=document.createElement('div');div.className='trow';
+  div.style.cssText='display:flex;gap:8px;margin-bottom:8px';
+  div.innerHTML=`<input class="t-tipo" placeholder="Tipo (Single, Doble, Triple…)" value="${(tipo||'').replace(/"/g,'&quot;')}" style="flex:2;border:1px solid var(--line);border-radius:10px;padding:9px 11px">
+    <input class="t-precio" type="number" placeholder="USD" value="${precio||''}" style="flex:1;border:1px solid var(--line);border-radius:10px;padding:9px 11px">
+    <button type="button" class="ico-btn" onclick="this.parentNode.remove()" title="Quitar">🗑</button>`;
+  $('e_tarifas').appendChild(div);
+}
+function collectTarifas(){
+  return [...$('e_tarifas').querySelectorAll('.trow')].map(r=>({tipo:r.querySelector('.t-tipo').value.trim(),precio:Number(r.querySelector('.t-precio').value)||0})).filter(t=>t.tipo||t.precio);
+}
+function openEmp(){
+  ['e_nom','e_nit','e_con','e_contel','e_notas'].forEach(x=>$(x).value='');
+  $('e_forma').value='credito';$('e_plazo').value='30';$('e_noches').value='30';
+  $('e_tarifas').innerHTML='';addTarifaRow();
+  _editEmpId=null;$('empTitle').textContent='Nueva empresa';
+  empFormaUI();openModal('ovEmp');
+}
+function openEmpEdit(id){
+  const e=empById(id);if(!e.id)return;
+  $('e_nom').value=e.nombre;$('e_nit').value=e.nit||'';$('e_con').value=e.contacto||'';$('e_contel').value=e.contactoTel||'';
+  $('e_forma').value=e.forma;$('e_plazo').value=e.plazo!=null?e.plazo:30;$('e_noches').value=e.noches!=null?e.noches:30;$('e_notas').value=e.notas||'';
+  $('e_tarifas').innerHTML='';(e.tarifas&&e.tarifas.length?e.tarifas:[{}]).forEach(t=>addTarifaRow(t.tipo,t.precio));
+  _editEmpId=id;$('empTitle').textContent='Editar empresa';
+  empFormaUI();openModal('ovEmp');
+}
+function empFormaUI(){const pc=$('e_forma').value==='precompra';$('plazoFld').style.display=pc?'none':'block';$('nochesFld').style.display=pc?'block':'none';}
+function saveEmp(){
+  const nom=$('e_nom').value.trim();if(!nom){toast('Falta el nombre');return;}
+  const forma=$('e_forma').value;
+  const data={nombre:nom,nit:$('e_nit').value.trim(),forma,contacto:$('e_con').value.trim(),contactoTel:$('e_contel').value.trim(),notas:$('e_notas').value.trim(),tarifas:collectTarifas()};
+  if(forma==='precompra')data.noches=Number($('e_noches').value)||0; else data.plazo=Number($('e_plazo').value)||0;
+  if(_editEmpId){ Object.assign(empById(_editEmpId),data); toast('Empresa actualizada ✓'); }
+  else { DB.empresas.push(Object.assign({id:'c'+Date.now()},data)); toast('Empresa agregada ✓'); }
+  _editEmpId=null;save();closeModal('ovEmp');render();
+}
+
+/* ---------- EXPORT ---------- */
+function exportCSV(){
+  const rows=[['Vendedor','FechaSubida','Empresa','FormaCobro','Huesped','Noches','CheckIn','CheckOut','Precio','Contacto','Telefono','Canal','FechaContacto','Estado','EnvioFactura','FechaAccion','TipoAccion','Factura','NumFactura','Comprobante','Notas']];
+  DB.confs.forEach(c=>{
+    const e=empById(c.emp),a=nextAction(c);
+    rows.push([userById(c.user).nombre,c.fcreado,e.nombre,e.forma,c.hue,nights(c),c.cin,c.cout,c.pre,c.con,c.contel,c.canal||'',c.fcontacto||'',
+      c.estado,c.envio||'',a?iso(a.date):'',a?a.tipo:'',c.factura?c.factura.name:'',c.facturaNum||'',c.comprobante?c.comprobante.name:'',(c.notas||'').replace(/[\n,]/g,' ')]);
+  });
+  const csv=rows.map(r=>r.map(x=>`"${x}"`).join(',')).join('\n');
+  const blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='confirmaciones_contabilidad.csv';a.click();
+  toast('Exportado para contabilidad ✓');
+}
+
+let toastT;
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2300);}
+
+AUTH.onAuthStateChanged(u=>{
+  if(u){
+    const uid=(u.email||'').split('@')[0].toLowerCase();
+    const f=USUARIOS.find(x=>x.user.toLowerCase()===uid);
+    CURRENT=f?f.id:'u1';
+    hideLogin();startSync();
+  } else {
+    CURRENT=null;if(_fsUnsub){_fsUnsub();_fsUnsub=null;}DB=null;showLogin();
+  }
+});
+</script>
+</body>
+</html>
