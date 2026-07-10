@@ -267,14 +267,18 @@
         <div class="fld"><label>Nombre de la empresa</label><input id="e_nom" placeholder="Razón social"></div>
         <div class="fld"><label>NIT (opcional)</label><input id="e_nit" placeholder="—"></div>
       </div>
-      <div class="fld"><label>Forma de cobro</label>
+      <div class="fld"><label>Método de pago</label>
         <select id="e_forma" onchange="empFormaUI()">
-          <option value="credito">Cuentas por cobrar (crédito)</option>
-          <option value="precompra">Pre-compra (bolsa de noches pagada por adelantado)</option>
+          <option value="credito">Crédito a X días</option>
+          <option value="contado">Pago al contado</option>
+          <option value="precompra_total">Pre-compra · factura total al inicio</option>
+          <option value="precompra_uso">Pre-compra · factura por uso</option>
+          <option value="anticipada">Compra anticipada (paga antes del check-in)</option>
         </select>
       </div>
-      <div class="fld" id="plazoFld"><label>Plazo de pago (días desde que se envía la factura)</label>
-        <input id="e_plazo" type="number" value="30" placeholder="30 · poné 0 si paga al contado">
+      <div class="fld" id="plazoFld"><label>Plazo de pago (días desde la factura)</label>
+        <input id="e_plazo" type="number" list="plazoOpts" value="30" placeholder="ej. 30">
+        <datalist id="plazoOpts"><option value="15"></option><option value="30"></option><option value="45"></option><option value="60"></option><option value="90"></option></datalist>
       </div>
       <div class="fld" id="nochesFld" style="display:none"><label>Noches compradas (bolsa de pre-compra)</label>
         <input id="e_noches" type="number" value="30" placeholder="Cantidad de noches pre-pagadas">
@@ -320,6 +324,16 @@ const USUARIOS=[
   {id:'u4',nombre:'Nicolas Nacif',rol:'admin',user:'nnacif'}
 ];
 let CURRENT=null;
+// Métodos de pago: flow = 'cobrar' (facturar→pagar→pagado) | 'enviar' (enviar EC→cerrado) | 'facturar' (facturar por uso→cerrado)
+const FORMAS={
+  credito:        {label:'Crédito a X días',                   short:'Crédito',            param:'plazo',  flow:'cobrar'},
+  contado:        {label:'Pago al contado',                    short:'Contado',            param:null,     flow:'cobrar'},
+  precompra_total:{label:'Pre-compra · factura total al inicio',short:'Pre-compra (total)', param:'noches', flow:'enviar'},
+  precompra_uso:  {label:'Pre-compra · factura por uso',       short:'Pre-compra (uso)',   param:'noches', flow:'facturar'},
+  anticipada:     {label:'Compra anticipada',                  short:'Anticipada',         param:null,     flow:'cobrar', antes:true}
+};
+function formaOf(e){let f=e&&e.forma; if(f==='precompra')f='precompra_total'; return FORMAS[f]||FORMAS.credito;}
+function esPrecompra(e){return formaOf(e).param==='noches';}
 
 function seed(){
   return {
@@ -328,10 +342,10 @@ function seed(){
     usuarios:USUARIOS,
     empresas:[
       {id:'c1',nombre:'Essen S.A.',nit:'1023456789',forma:'credito',plazo:30,contacto:'Mariana López',contactoTel:'72100100',notas:'Tarifa corporativa anual.',tarifas:[{tipo:'Single',precio:85},{tipo:'Doble',precio:95}]},
-      {id:'c2',nombre:'Banco Ganadero',nit:'1099887766',forma:'credito',plazo:0,contacto:'Rodrigo Áñez',contactoTel:'rodrigo@bg.com.bo',notas:'',tarifas:[{tipo:'Single',precio:80},{tipo:'Doble',precio:92},{tipo:'Triple',precio:98}]},
-      {id:'c3',nombre:'YPFB',nit:'1234500011',forma:'precompra',noches:30,contacto:'Patricia Vaca',contactoTel:'70055443',notas:'Bolsa anual de noches.',tarifas:[{tipo:'Single',precio:78},{tipo:'Doble',precio:88}]},
+      {id:'c2',nombre:'Banco Ganadero',nit:'1099887766',forma:'contado',contacto:'Rodrigo Áñez',contactoTel:'rodrigo@bg.com.bo',notas:'',tarifas:[{tipo:'Single',precio:80},{tipo:'Doble',precio:92},{tipo:'Triple',precio:98}]},
+      {id:'c3',nombre:'YPFB',nit:'1234500011',forma:'precompra_uso',noches:30,contacto:'Patricia Vaca',contactoTel:'70055443',notas:'Bolsa anual de noches.',tarifas:[{tipo:'Single',precio:78},{tipo:'Doble',precio:88}]},
       {id:'c4',nombre:'Tigo Bolivia',nit:'1007654321',forma:'credito',plazo:30,contacto:'Andrés Roca',contactoTel:'73122334',notas:'',tarifas:[{tipo:'Single',precio:82},{tipo:'Doble',precio:94}]},
-      {id:'c5',nombre:'Minera San Cristóbal',nit:'1055667788',forma:'precompra',noches:50,contacto:'Hugo Camacho',contactoTel:'71234567',notas:'',tarifas:[{tipo:'Doble',precio:90},{tipo:'Triple',precio:96}]}
+      {id:'c5',nombre:'Minera San Cristóbal',nit:'1055667788',forma:'precompra_total',noches:50,contacto:'Hugo Camacho',contactoTel:'71234567',notas:'',tarifas:[{tipo:'Doble',precio:90},{tipo:'Triple',precio:96}]}
     ],
     confs:[
       {id:'r1',user:'u1',emp:'c1',hue:'Javier Méndez',pre:680,cin:'2026-06-18',cout:'2026-06-22',envio:'checkout',con:'Mariana López',contel:'72100100',notas:'Grupo incentivo Essen',estado:'pend_pagar',factura:{name:'Factura_Essen_0098.pdf',by:'u3'},facturaNum:'4520098',comprobante:null,canal:'Email',fcontacto:'2026-06-09',fcreado:'2026-06-10'},
@@ -374,32 +388,38 @@ function nights(c){return Math.max(1,Math.round((asDate(c.cout)-asDate(c.cin))/8
 function daysTo(d){return Math.round((d-TODAY)/86400000);}
 
 function companyChip(e){
-  if(e.forma==='precompra') return '<span class="rule-chip pc">Pre-compra</span>';
-  const t = e.plazo>0 ? ('Crédito '+e.plazo+'d') : 'Crédito · contado';
-  return '<span class="rule-chip">'+t+'</span>';
+  const pc=esPrecompra(e);
+  let t=formaOf(e).short;
+  if(e.forma==='credito') t='Crédito '+(e.plazo||0)+'d';
+  return `<span class="rule-chip ${pc?'pc':''}">${t}</span>`;
 }
 function nochesRestantes(empId){
-  const e=empById(empId); if(e.forma!=='precompra')return null;
+  const e=empById(empId); if(!esPrecompra(e))return null;
   const used=DB.confs.filter(c=>c.emp===empId).reduce((s,c)=>s+nights(c),0);
   return {comp:e.noches||0,used,rest:(e.noches||0)-used};
 }
 
 // next pending action for a confirmation -> {tipo,date,kind}
 function nextAction(c){
-  const e=empById(c.emp);
-  if(e.forma==='precompra'){
-    if(c.estado==='pend_enviar') return {tipo:'Enviar EC + factura',date:asDate(c.fcreado),kind:'pc'};
+  const e=empById(c.emp);const fo=formaOf(e);
+  if(fo.flow==='enviar'){
+    if(c.estado==='pend_enviar') return {tipo:'Enviar estado de cuenta',date:asDate(c.fcreado),kind:'pc'};
     return null;
   }
-  // credito
-  const envioDate = c.envio==='inmediata' ? c.fcreado : c.cout;
-  if(c.estado==='pend_facturar') return {tipo:'Facturar',date:asDate(envioDate),kind:'fact'};
-  if(c.estado==='pend_pagar')    return {tipo:'Cobrar',date:addDays(envioDate,e.plazo||0),kind:'cobro'};
+  if(fo.flow==='facturar'){
+    if(c.estado==='pend_facturar') return {tipo:'Facturar (por uso)',date:asDate(c.cout),kind:'fact'};
+    return null;
+  }
+  // flow 'cobrar' (credito / contado / anticipada)
+  const fDate = fo.antes ? asDate(c.cin) : asDate(c.envio==='inmediata'?c.fcreado:c.cout);
+  const plazo = e.forma==='credito' ? (e.plazo||0) : 0;
+  if(c.estado==='pend_facturar') return {tipo:fo.antes?'Facturar y cobrar':'Facturar',date:fDate,kind:'fact'};
+  if(c.estado==='pend_pagar')    return {tipo:'Cobrar',date:addDays(iso(fDate),plazo),kind:'cobro'};
   return null;
 }
 function estadoBadge(c){
   if(c.estado==='pend_facturar') return '<span class="badge b-amber">● Pendiente por facturar</span>';
-  if(c.estado==='pend_enviar')   return '<span class="badge b-violet">● Enviar EC + factura</span>';
+  if(c.estado==='pend_enviar')   return '<span class="badge b-violet">● Enviar estado de cuenta</span>';
   if(c.estado==='pend_pagar')    return '<span class="badge b-blue">● Pendiente por pagar</span>';
   if(c.estado==='cerrado')       return '<span class="badge b-green">✓ Cerrado (pre-pago)</span>';
   return '<span class="badge b-green">✓ Pagado</span>';
@@ -448,7 +468,7 @@ function renderTablero(){
   let vencidas=0,proximas=0;
   DB.confs.forEach(c=>{const a=nextAction(c);if(a){const dt=daysTo(a.date);if(dt<0)vencidas++;else if(dt<=3)proximas++;}});
   const rem=DB.confs.map(c=>({c,a:nextAction(c)})).filter(x=>x.a).sort((p,q)=>p.a.date-q.a.date).slice(0,6);
-  const pc=DB.empresas.filter(e=>e.forma==='precompra');
+  const pc=DB.empresas.filter(e=>esPrecompra(e));
 
   $('app').innerHTML=`
   <div class="page-head">
@@ -515,7 +535,7 @@ function computeAlertas(){
   DB.empresas.forEach(e=>{
     const tieneConfs=DB.confs.some(c=>c.emp===e.id);
     if(tieneConfs&&!(e.tarifas||[]).filter(t=>t.precio>0).length) add('media','🏷️','Empresa sin tarifas',`${e.nombre} tiene confirmaciones pero no tiene tarifas cargadas en la base de datos.`,{emp:e.id});
-    if(e.forma==='precompra'){const nr=nochesRestantes(e.id);
+    if(esPrecompra(e)){const nr=nochesRestantes(e.id);
       if(nr.rest<0) add('alta','🎟️','Pre-compra sobrevendida',`${e.nombre}: la bolsa quedó en ${nr.rest} (usaron ${nr.used} de ${nr.comp} noches).`,{emp:e.id});
       else if(nr.rest<=5) add('media','🎟️','Pre-compra casi agotada',`${e.nombre}: quedan ${nr.rest} noches de ${nr.comp}.`,{emp:e.id});
     }
@@ -608,10 +628,12 @@ function chk(id,kind,done,label,pc){
   return `<button class="chkbtn ${pc?'pc':''} ${done?'on':''}" onclick="toggleChk('${id}','${kind}')"><span class="cbox">${done?'✓':''}</span>${label}</button>`;
 }
 function rowActions(c){
-  const e=empById(c.emp);
+  const fo=formaOf(empById(c.emp));
   let checks='';
-  if(e.forma==='precompra'){
-    checks=chk(c.id,'enviado',c.estado==='cerrado','Enviado (EC+factura)',true);
+  if(fo.flow==='enviar'){
+    checks=chk(c.id,'enviado',c.estado==='cerrado','Enviado (estado de cuenta)',true);
+  } else if(fo.flow==='facturar'){
+    checks=chk(c.id,'facturado_cerrado',c.estado==='cerrado','Facturado (por uso)',true);
   } else {
     const fact=(c.estado==='pend_pagar'||c.estado==='pagado');
     const pag=(c.estado==='pagado');
@@ -622,6 +644,7 @@ function rowActions(c){
 function toggleChk(id,kind){
   const c=DB.confs.find(x=>x.id===id);
   if(kind==='enviado'){ c.estado = (c.estado==='cerrado') ? 'pend_enviar' : 'cerrado'; }
+  else if(kind==='facturado_cerrado'){ c.estado = (c.estado==='cerrado') ? 'pend_facturar' : 'cerrado'; }
   else if(kind==='fact'){
     const isFact=(c.estado==='pend_pagar'||c.estado==='pagado');
     c.estado = isFact ? 'pend_facturar' : 'pend_pagar';
@@ -647,7 +670,7 @@ function setFilter(f){FILTER=f;renderConfs();}
 function adv(id,to){const c=DB.confs.find(x=>x.id===id);c.estado=to;save();render();
   toast(to==='pend_pagar'?'Facturada → pendiente por pagar':(to==='cerrado'?'Estado de cuenta + factura enviados ✓':'¡Cobro registrado! ✓'));}
 function reopen(id){const c=DB.confs.find(x=>x.id===id);const e=empById(c.emp);
-  c.estado=e.forma==='precompra'?'pend_enviar':(c.factura?'pend_pagar':'pend_facturar');save();render();}
+  const fo=formaOf(e);c.estado = fo.flow==='enviar' ? 'pend_enviar' : (fo.flow==='facturar' ? 'pend_facturar' : (c.factura?'pend_pagar':'pend_facturar'));save();render();}
 function delConf(id){if(confirm('¿Eliminar esta confirmación?')){DB.confs=DB.confs.filter(x=>x.id!==id);save();render();toast('Eliminada');}}
 function parseFacturaNum(t){
   const flat=t.replace(/[ \t]+/g,' ');
@@ -667,7 +690,7 @@ async function uploadFactura(id,inp){
   }
   if(num){ c.facturaNum=num; }
   else { const m=prompt('No detecté el N° de factura solo. Escribilo (o dejá en blanco y editá luego con ✎):', c.facturaNum||''); if(m!==null && m.trim()!=='') c.facturaNum=m.trim(); }
-  if(c.estado==='pend_facturar')c.estado='pend_pagar';
+  if(c.estado==='pend_facturar'){ c.estado = (formaOf(empById(c.emp)).flow==='cobrar') ? 'pend_pagar' : 'cerrado'; }
   save();render();toast(num?('Factura leída · N° '+num+' ✓'):'Factura adjuntada ✓');
 }
 function editNum(id){
@@ -747,9 +770,12 @@ function renderEmpresas(){
       ${DB.empresas.map(e=>{
         const n=DB.confs.filter(c=>c.emp===e.id).length;
         let detalle;
-        if(e.forma==='precompra'){const nr=nochesRestantes(e.id);const pct=Math.max(0,Math.min(100,Math.round(nr.rest/nr.comp*100)));const low=nr.rest<=5;
-          detalle=`<div style="font-weight:700;color:${low?'var(--red-d)':'var(--violet)'}">${nr.rest} de ${nr.comp} noches</div><div class="nbar" style="max-width:160px"><i style="width:${pct}%;background:${low?'var(--red)':'var(--violet)'}"></i></div>`;
-        } else { detalle=`<span class="mini">${e.plazo>0?('Cobro a '+e.plazo+' días de la factura'):'Paga al contado al facturar'}</span>`; }
+        if(esPrecompra(e)){const nr=nochesRestantes(e.id);const pct=nr.comp?Math.max(0,Math.min(100,Math.round(nr.rest/nr.comp*100))):0;const low=nr.rest<=5;
+          detalle=`<div style="font-weight:700;color:${low?'var(--red-d)':'var(--violet)'}">${nr.rest} de ${nr.comp} noches</div><div class="nbar" style="max-width:160px"><i style="width:${pct}%;background:${low?'var(--red)':'var(--violet)'}"></i></div><div class="mini">${e.forma==='precompra_uso'?'Factura por uso':'Facturado al inicio'}</div>`;
+        } else if(e.forma==='credito'){ detalle=`<span class="mini">Cobro a ${e.plazo||0} días de la factura</span>`; }
+        else if(e.forma==='contado'){ detalle='<span class="mini">Paga al contado al facturar</span>'; }
+        else if(e.forma==='anticipada'){ detalle='<span class="mini">Paga y factura antes del check-in</span>'; }
+        else { detalle=''; }
         const tar=(e.tarifas||[]).filter(t=>t.tipo||t.precio);
         const tarCell=tar.length?tar.map(t=>`<span class="rule-chip" style="margin:0 4px 4px 0;display:inline-block">${t.tipo||'—'}: $${t.precio}</span>`).join(''):'<span class="mini">Sin tarifas</span>';
         return `<tr>
@@ -873,17 +899,19 @@ function openEditConf(id){
   confRuleUI();openModal('ovConf');
 }
 function confRuleUI(){
-  const e=empById($('f_emp').value);if(!e.forma)return;
-  if(e.forma==='precompra'){
-    $('envioFld').style.display='none';
+  const e=empById($('f_emp').value);if(!e.forma)return;const fo=formaOf(e);
+  $('envioFld').style.display=(e.forma==='credito'||e.forma==='contado')?'block':'none';
+  if(esPrecompra(e)){
     const nr=nochesRestantes(e.id);const cin=$('f_in').value,cout=$('f_out').value;
     let nn=0;try{nn=Math.max(1,Math.round((new Date(cout)-new Date(cin))/86400000));}catch(x){}
     $('confHint').className='hintbox pc';
-    $('confHint').innerHTML=`<b>Pre-compra:</b> se descuenta de la bolsa y se envía <b>estado de cuenta + factura</b> al cargar. Quedan <b>${nr.rest}</b> noches; esta reserva usa <b>${nn||'—'}</b> → quedarían <b>${nr.rest-(nn||0)}</b>.`;
-  } else {
-    $('envioFld').style.display='block';
+    $('confHint').innerHTML=`<b>${fo.label}:</b> descuenta de la bolsa (${e.forma==='precompra_uso'?'se factura por las noches usadas':'ya facturado en el paquete inicial'}). Quedan <b>${nr.rest}</b> noches; esta reserva usa <b>${nn||'—'}</b> → quedarían <b>${nr.rest-(nn||0)}</b>.`;
+  } else if(e.forma==='anticipada'){
     $('confHint').className='hintbox';
-    $('confHint').innerHTML=`<b>Cuentas por cobrar:</b> ${e.plazo>0?('el cobro vence '+e.plazo+' días después de enviar la factura.'):'paga al contado cuando se factura.'} Elegí abajo si la factura va al check-out o se manda ya.`;
+    $('confHint').innerHTML='<b>Compra anticipada:</b> se factura y se cobra <b>antes del check-in</b>.';
+  } else {
+    $('confHint').className='hintbox';
+    $('confHint').innerHTML=`<b>${fo.label}:</b> ${e.forma==='credito'?('el cobro vence '+(e.plazo||0)+' días después de la factura.'):'paga al contado cuando se factura.'} Elegí abajo si la factura va al check-out o se manda ya.`;
   }
   const tt=(e.tarifas||[]).filter(t=>t.tipo||t.precio);
   if(tt.length){ $('confHint').innerHTML += `<div style="margin-top:7px;padding-top:7px;border-top:1px solid rgba(0,0,0,.10)"><b>Tarifas negociadas:</b> ${tt.map(t=>`${t.tipo||'—'} $${t.precio}`).join(' · ')}</div>`; }
@@ -900,7 +928,7 @@ function saveConf(){
     toast('Confirmación actualizada ✓');
   } else {
     DB.confs.push(Object.assign({id:'r'+Date.now(),user:DB.currentUser,
-      estado:e.forma==='precompra'?'pend_enviar':'pend_facturar',factura:null,facturaNum:'',comprobante:null,fcreado:iso(TODAY)},data));
+      estado:formaOf(e).flow==='enviar'?'pend_enviar':'pend_facturar',factura:null,facturaNum:'',comprobante:null,fcreado:iso(TODAY)},data));
     toast('Confirmación cargada y clasificada ✓');
   }
   _pendingConfPdf=null;_editId=null;
@@ -928,17 +956,17 @@ function openEmp(){
 function openEmpEdit(id){
   const e=empById(id);if(!e.id)return;
   $('e_nom').value=e.nombre;$('e_nit').value=e.nit||'';$('e_con').value=e.contacto||'';$('e_contel').value=e.contactoTel||'';
-  $('e_forma').value=e.forma;$('e_plazo').value=e.plazo!=null?e.plazo:30;$('e_noches').value=e.noches!=null?e.noches:30;$('e_notas').value=e.notas||'';
+  $('e_forma').value=(e.forma==='precompra'?'precompra_total':e.forma)||'credito';$('e_plazo').value=e.plazo!=null?e.plazo:30;$('e_noches').value=e.noches!=null?e.noches:30;$('e_notas').value=e.notas||'';
   $('e_tarifas').innerHTML='';(e.tarifas&&e.tarifas.length?e.tarifas:[{}]).forEach(t=>addTarifaRow(t.tipo,t.precio));
   _editEmpId=id;$('empTitle').textContent='Editar empresa';
   empFormaUI();openModal('ovEmp');
 }
-function empFormaUI(){const pc=$('e_forma').value==='precompra';$('plazoFld').style.display=pc?'none':'block';$('nochesFld').style.display=pc?'block':'none';}
+function empFormaUI(){const f=$('e_forma').value;$('plazoFld').style.display=(f==='credito')?'block':'none';$('nochesFld').style.display=(f==='precompra_total'||f==='precompra_uso')?'block':'none';}
 function saveEmp(){
   const nom=$('e_nom').value.trim();if(!nom){toast('Falta el nombre');return;}
   const forma=$('e_forma').value;
   const data={nombre:nom,nit:$('e_nit').value.trim(),forma,contacto:$('e_con').value.trim(),contactoTel:$('e_contel').value.trim(),notas:$('e_notas').value.trim(),tarifas:collectTarifas()};
-  if(forma==='precompra')data.noches=Number($('e_noches').value)||0; else data.plazo=Number($('e_plazo').value)||0;
+  if(forma==='precompra_total'||forma==='precompra_uso')data.noches=Number($('e_noches').value)||0; else if(forma==='credito')data.plazo=Number($('e_plazo').value)||0;
   if(_editEmpId){ Object.assign(empById(_editEmpId),data); toast('Empresa actualizada ✓'); }
   else { DB.empresas.push(Object.assign({id:'c'+Date.now()},data)); toast('Empresa agregada ✓'); }
   _editEmpId=null;save();closeModal('ovEmp');render();
