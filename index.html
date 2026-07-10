@@ -226,7 +226,7 @@
       </div>
       <div class="grid2">
         <div class="fld"><label>Huésped (quien se hospeda)</label><input id="f_hue" placeholder="Nombre y apellido"></div>
-        <div class="fld"><label>Precio total (USD)</label><input id="f_pre" type="number" placeholder="0"></div>
+        <div class="fld"><label>Precio total (Bs)</label><input id="f_pre" type="number" placeholder="0"></div>
       </div>
       <div class="grid2">
         <div class="fld"><label>Check-in</label><input id="f_in" type="date" onchange="confRuleUI()"></div>
@@ -289,7 +289,7 @@
       </div>
       <div style="border-top:1px solid var(--line);padding-top:13px;margin-top:4px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-          <label style="font-size:12px;font-weight:800;color:var(--muted)">💲 Tarifas negociadas (por tipo de habitación)</label>
+          <label style="font-size:12px;font-weight:800;color:var(--muted)">💲 Tarifas negociadas en Bs (por tipo de habitación)</label>
           <button class="btn btn-ghost btn-sm" type="button" onclick="addTarifaRow()">＋ Agregar</button>
         </div>
         <div id="e_tarifas"></div>
@@ -383,7 +383,7 @@ function fmt(d){return d.toLocaleDateString('es-BO',{day:'2-digit',month:'short'
 function fmtFull(d){return d.toLocaleDateString('es-BO',{day:'2-digit',month:'long',year:'numeric'});}
 function iso(d){return d.toISOString().slice(0,10);}
 function avatarFor(name){const i=name.charCodeAt(0)%AVCOLORS.length;const ini=name.split(' ').map(s=>s[0]).slice(0,2).join('').toUpperCase();return {c:AVCOLORS[i],ini};}
-function money(n){return '$'+Number(n).toLocaleString('es-BO');}
+function money(n){return 'Bs '+Number(n).toLocaleString('es-BO');}
 function nights(c){return Math.max(1,Math.round((asDate(c.cout)-asDate(c.cin))/86400000));}
 function daysTo(d){return Math.round((d-TODAY)/86400000);}
 
@@ -530,7 +530,7 @@ function computeAlertas(){
     if(c.factura&&!c.facturaNum) add('media','#️⃣','Factura sin N°',`${ref}: la factura está adjunta pero no tiene número registrado.`,{conf:c.id});
     if(c.estado==='pagado'&&!c.comprobante) add('media','💵','Pagada sin comprobante',`${ref}: marcada como pagada pero sin comprobante de pago adjunto.`,{conf:c.id});
     const tt=(e.tarifas||[]).filter(t=>t.precio>0);
-    if(tt.length&&c.pre){const pn=c.pre/nights(c);const min=Math.min(...tt.map(t=>t.precio));if(pn<min-0.5) add('media','💲','Precio por debajo de tarifa',`${ref}: el precio por noche ($${Math.round(pn)}) está por debajo de la tarifa mínima negociada ($${min}).`,{conf:c.id});}
+    if(tt.length&&c.pre){const pn=c.pre/nights(c);const min=Math.min(...tt.map(t=>t.precio));if(pn<min-0.5) add('media','💲','Precio por debajo de tarifa',`${ref}: el precio por noche (Bs ${Math.round(pn)}) está por debajo de la tarifa mínima negociada (Bs ${min}).`,{conf:c.id});}
   });
   DB.empresas.forEach(e=>{
     const tieneConfs=DB.confs.some(c=>c.emp===e.id);
@@ -777,7 +777,7 @@ function renderEmpresas(){
         else if(e.forma==='anticipada'){ detalle='<span class="mini">Paga y factura antes del check-in</span>'; }
         else { detalle=''; }
         const tar=(e.tarifas||[]).filter(t=>t.tipo||t.precio);
-        const tarCell=tar.length?tar.map(t=>`<span class="rule-chip" style="margin:0 4px 4px 0;display:inline-block">${t.tipo||'—'}: $${t.precio}</span>`).join(''):'<span class="mini">Sin tarifas</span>';
+        const tarCell=tar.length?tar.map(t=>`<span class="rule-chip" style="margin:0 4px 4px 0;display:inline-block">${t.tipo||'—'}: Bs ${t.precio}</span>`).join(''):'<span class="mini">Sin tarifas</span>';
         return `<tr>
           <td class="emp">${e.nombre}<div class="mini">${e.contacto||'—'}${e.contactoTel?(' · '+e.contactoTel):''}</div></td>
           <td class="muted">${e.nit||'—'}</td>
@@ -914,7 +914,7 @@ function confRuleUI(){
     $('confHint').innerHTML=`<b>${fo.label}:</b> ${e.forma==='credito'?('el cobro vence '+(e.plazo||0)+' días después de la factura.'):'paga al contado cuando se factura.'} Elegí abajo si la factura va al check-out o se manda ya.`;
   }
   const tt=(e.tarifas||[]).filter(t=>t.tipo||t.precio);
-  if(tt.length){ $('confHint').innerHTML += `<div style="margin-top:7px;padding-top:7px;border-top:1px solid rgba(0,0,0,.10)"><b>Tarifas negociadas:</b> ${tt.map(t=>`${t.tipo||'—'} $${t.precio}`).join(' · ')}</div>`; }
+  if(tt.length){ $('confHint').innerHTML += `<div style="margin-top:7px;padding-top:7px;border-top:1px solid rgba(0,0,0,.10)"><b>Tarifas negociadas:</b> ${tt.map(t=>`${t.tipo||'—'} Bs ${t.precio}`).join(' · ')}</div>`; }
 }
 function saveConf(){
   const emp=$('f_emp').value,hue=$('f_hue').value.trim(),pre=$('f_pre').value;
@@ -939,7 +939,7 @@ function addTarifaRow(tipo,precio){
   const div=document.createElement('div');div.className='trow';
   div.style.cssText='display:flex;gap:8px;margin-bottom:8px';
   div.innerHTML=`<input class="t-tipo" placeholder="Tipo (Single, Doble, Triple…)" value="${(tipo||'').replace(/"/g,'&quot;')}" style="flex:2;border:1px solid var(--line);border-radius:10px;padding:9px 11px">
-    <input class="t-precio" type="number" placeholder="USD" value="${precio||''}" style="flex:1;border:1px solid var(--line);border-radius:10px;padding:9px 11px">
+    <input class="t-precio" type="number" placeholder="Precio Bs" value="${precio||''}" style="flex:1;border:1px solid var(--line);border-radius:10px;padding:9px 11px">
     <button type="button" class="ico-btn" onclick="this.parentNode.remove()" title="Quitar">🗑</button>`;
   $('e_tarifas').appendChild(div);
 }
